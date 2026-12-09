@@ -202,7 +202,7 @@
     </div>
 
     <div class="history-panel">
-      <strong>歷史座位紀錄（系統自動比對最新 2 筆）</strong>
+      <strong>歷史座位紀錄（系統自動比對最新 1 筆）</strong>
       <span class="history-hint">💡 點擊任一日期即可檢視當初的座位表</span>
       <div class="history-list" id="historyList"></div>
     </div>
@@ -230,7 +230,7 @@
   <!-- 匯入歷史座位視窗 -->
   <div class="modal-backdrop" id="historyModal">
     <div class="modal">
-      <h3>📥 匯入前幾次座位表</h3>
+      <h3>📥 匯入歷史座位表</h3>
       <p style="font-size:0.9rem;color:#546e7a;">
         方法一：直接上傳 Word 座位表（<code>.docx</code>）或 Excel 檔（<code>.xlsx</code>）：<br/>
         <input type="file" id="historyFile" accept=".docx,.xlsx,.xls,.csv" onchange="handleHistoryFile(event)" style="margin-top:6px;" />
@@ -251,7 +251,7 @@
     // ==========================================
     // 1. Firebase 設定區（填入後自動啟用雲端同步）
     // ==========================================
-    // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+   // For Firebase JS SDK v7.20.0 and later, measurementId is optional
 const firebaseConfig = {
   apiKey: "AIzaSyAU54W1JhOfDGulKenfrOFusePpjNkag6c",
   authDomain: "seat-b2938.firebaseapp.com",
@@ -263,7 +263,7 @@ const firebaseConfig = {
 };
 
     // ==========================================
-    // 2. 預設名單與前兩次歷史座位
+    // 2. 預設名單與歷史座位（僅自動比對最新 1 筆）
     // ==========================================
     const DEFAULT_STUDENTS = [
       { id: "01", name: "李心彤", gender: "F" }, { id: "02", name: "林靚", gender: "F" },
@@ -308,6 +308,7 @@ const firebaseConfig = {
 
     const COLS = 6;
     const MAX_UNDO = 50;
+    const COMPARE_COUNT = 1; // 僅比對最新 1 筆歷史座位
     let ROWS = 5;
     let className = "805班";
     let STUDENTS = [];
@@ -315,7 +316,7 @@ const firebaseConfig = {
     let history = [];
     let currentGrid = [];
     let undoStack = [];
-    let viewingHistoryIdx = null; // null = 編輯目前排座；數字 = 檢視該筆歷史紀錄
+    let viewingHistoryIdx = null;
     let lockedIndices = new Set();
     let selectedIdx = null;
     let lockMode = false;
@@ -402,7 +403,6 @@ const firebaseConfig = {
       renderGrid();
     }
 
-    // 支援鍵盤 Ctrl+Z / Cmd+Z 快速復原
     document.addEventListener("keydown", e => {
       const tag = document.activeElement ? document.activeElement.tagName : "";
       if (tag === "INPUT" || tag === "TEXTAREA") return;
@@ -465,30 +465,23 @@ const firebaseConfig = {
       return res.filter(n => n < totalCells);
     }
 
-    // 建立前兩次的鄰居與「原本座位」對照表
+    // 建立「前一次（最新 1 筆）」的鄰居與原本座位對照表
     function buildPastData() {
       const neighbors = {};
-      const seats = {}; // sid -> { idx: "上次原位" | "前2次原位" | "連2次原位" }
+      const seats = {};
       STUDENTS.forEach(s => {
         neighbors[s.id] = new Set();
         seats[s.id] = {};
       });
 
-      const recentTwo = history.slice(-2);
-      recentTwo.forEach((record, rIdx) => {
+      const recent = history.slice(-COMPARE_COUNT);
+      recent.forEach(record => {
         if (!Array.isArray(record.grid)) return;
-        const isLatest = (rIdx === recentTwo.length - 1);
         const len = record.grid.length;
 
         record.grid.forEach((sid, idx) => {
           if (!sid || !neighbors[sid]) return;
-          if (seats[sid][idx] && isLatest) {
-            seats[sid][idx] = "連2次原位";
-          } else if (isLatest) {
-            seats[sid][idx] = "上次原位";
-          } else {
-            seats[sid][idx] = "前2次原位";
-          }
+          seats[sid][idx] = "上次原位";
 
           getNeighbors(idx, len).forEach(nIdx => {
             const nSid = record.grid[nIdx];
@@ -529,7 +522,7 @@ const firebaseConfig = {
       if (diffRatio < 0.75) { msgs.push(`重複${repeatCount}/${total}`); penalty += (0.75 - diffRatio) * 10; hasRuleViolation = true; }
       if (sameSeatLabel) {
         msgs.push(sameSeatLabel);
-        penalty += (sameSeatLabel === "前2次原位" ? 3 : 5);
+        penalty += 5;
       }
 
       return {
@@ -563,7 +556,6 @@ const firebaseConfig = {
       const pastData = buildPastData();
       const grid = new Array(totalCells).fill(null);
 
-      // 保留鎖定座位
       const placed = new Set();
       lockedIndices.forEach(idx => {
         if (idx < totalCells && currentGrid[idx] && studentMap[currentGrid[idx]]) {
@@ -739,11 +731,11 @@ const firebaseConfig = {
       } else {
         stats.className = "stats-bar";
         if (ruleViolationCount === 0 && sameSeatStudents.length === 0) {
-          stats.innerHTML = `<span>✅ <b>完美符合所有規則！</b>（共 ${STUDENTS.length} 人，100% 蓮花座、與前兩次鄰居皆達 75% 以上不同，且無人坐到原本的位子）</span>`;
+          stats.innerHTML = `<span>✅ <b>完美符合所有規則！</b>（共 ${STUDENTS.length} 人，100% 蓮花座、與前一次鄰居皆達 75% 以上不同，且無人坐到上次原位）</span>`;
         } else {
           const parts = [];
           if (ruleViolationCount > 0) parts.push(`鄰居/性別違規 <b>${ruleViolationCount}</b> 格（紅框）`);
-          if (sameSeatStudents.length > 0) parts.push(`坐到原本位子：<b>${sameSeatStudents.join("、")}</b>（橘/紅框）`);
+          if (sameSeatStudents.length > 0) parts.push(`坐到上次原位：<b>${sameSeatStudents.join("、")}</b>（橘/紅框）`);
           stats.innerHTML = `<span>⚠️ 提醒：${parts.join("；")}。可點任兩格微調，或按「復原」。</span>`;
         }
       }
@@ -769,7 +761,6 @@ const firebaseConfig = {
         [currentGrid[a], currentGrid[b]] = [currentGrid[b], currentGrid[a]];
         selectedIdx = null;
 
-        // 檢查剛手動互換的學生是否坐到原本的位子，發出即時提醒
         const pastData = buildPastData();
         const alerts = [];
         [a, b].forEach(pos => {
@@ -829,7 +820,7 @@ const firebaseConfig = {
           alert(`已儲存至本機（Firebase 雲端寫入失敗：${e.message}）`);
         }
       } else {
-        alert(`已將「${className} ${dateStr}」儲存至本機！下次排座將自動避開這次的鄰居與原位。`);
+        alert(`已將「${className} ${dateStr}」儲存至本機！下次排座將自動比對這一次的鄰居與原位。`);
       }
       renderHistory();
     }
@@ -850,7 +841,7 @@ const firebaseConfig = {
       const list = document.getElementById("historyList");
       list.innerHTML = "";
       history.forEach((h, i) => {
-        const isActive = i >= history.length - 2;
+        const isActive = i >= history.length - COMPARE_COUNT;
         const isViewing = viewingHistoryIdx === i;
         const chip = document.createElement("div");
         chip.className = `history-chip ${isViewing ? "viewing" : ""}`;
@@ -971,7 +962,7 @@ const firebaseConfig = {
         closeModal("historyModal");
         renderHistory();
         generateSeats(false);
-        alert(`成功從 Word 匯入 ${imported.length} 筆座位紀錄，已自動取最新 2 筆比對！`);
+        alert(`成功從 Word 匯入 ${imported.length} 筆座位紀錄，已自動取最新 1 筆比對！`);
       } else {
         if (typeof XLSX === "undefined") {
           return alert("無法載入 Excel 解析元件，請改用下方「複製貼上」方式匯入！");
