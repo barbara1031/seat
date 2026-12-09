@@ -17,6 +17,7 @@
       --girl-border: #f48fb1;
       --selected: #ffb300;
       --warn: #e53935;
+      --same-seat: #ef6c00;
       --primary: #1976d2;
       --text: #263238;
     }
@@ -44,23 +45,42 @@
       padding: 8px 13px; border: none; border-radius: 6px; cursor: pointer;
       font-size: 0.92rem; font-weight: bold; transition: 0.15s;
     }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; }
-    .btn-primary:hover { background: #1565c0; }
+    .btn-primary:hover:not(:disabled) { background: #1565c0; }
     .btn-success { background: #2e7d32; color: #fff; }
-    .btn-success:hover { background: #1b5e20; }
+    .btn-success:hover:not(:disabled) { background: #1b5e20; }
+    .btn-warn { background: #ef6c00; color: #fff; }
+    .btn-warn:hover:not(:disabled) { background: #e65100; }
     .btn-outline { background: #fff; border: 1px solid #b0bec5; color: var(--text); }
-    .btn-outline:hover { background: #eceff1; }
+    .btn-outline:hover:not(:disabled) { background: #eceff1; }
     .btn-outline.active { background: #fff3e0; border-color: #fb8c00; color: #e65100; }
 
     .stats-bar {
-      display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.9rem;
-      margin-bottom: 14px; padding: 10px 14px; background: var(--card); border-radius: 8px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; font-size: 0.92rem; margin-bottom: 14px; padding: 10px 14px;
+      background: var(--card); border-radius: 8px; border-left: 4px solid var(--primary);
     }
+    .stats-bar.history-mode {
+      background: #fff8e1; border-left-color: #fb8c00; color: #e65100; font-weight: bold;
+    }
+
+    .toast-alert {
+      display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: 8px;
+      background: #fff3e0; border: 1px solid #ffb74d; color: #bf360c;
+      font-size: 0.92rem; font-weight: bold; animation: fadeIn 0.2s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+
     .board-wrapper {
       background: var(--card); padding: 20px; border-radius: 12px;
       box-shadow: 0 2px 10px rgba(0,0,0,0.08);
     }
-    .print-header { display: none; justify-content: space-between; font-size: 1.3rem; font-weight: bold; margin-bottom: 14px; }
+    .board-date-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #eceff1;
+      font-weight: bold; color: #455a64; font-size: 1rem;
+    }
     .podium {
       text-align: center; background: #eceff1; border: 2px solid #90a4ae;
       padding: 10px; font-weight: bold; font-size: 1.1rem; border-radius: 6px;
@@ -74,30 +94,38 @@
     .seat {
       position: relative; border-radius: 8px; padding: 12px 6px; text-align: center;
       border: 2px solid transparent; cursor: pointer; user-select: none;
-      transition: transform 0.1s, box-shadow 0.1s; min-height: 76px;
+      transition: transform 0.1s, box-shadow 0.1s; min-height: 78px;
       display: flex; flex-direction: column; justify-content: center; align-items: center;
     }
     .seat:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+    .seat.readonly { cursor: default; }
+    .seat.readonly:hover { transform: none; box-shadow: none; }
     .seat.boy { background: var(--boy-bg); border-color: var(--boy-border); }
     .seat.girl { background: var(--girl-bg); border-color: var(--girl-border); }
     .seat.empty { background: #f5f5f5; border: 2px dashed #cfd8dc; color: #90a4ae; }
     .seat.selected { outline: 3px solid var(--selected); transform: scale(1.03); z-index: 2; }
-    .seat.violation { border-color: var(--warn) !important; box-shadow: 0 0 0 2px rgba(229,57,53,0.25); }
+    .seat.same-seat { border-color: var(--same-seat) !important; box-shadow: 0 0 0 2px rgba(239,108,0,0.28); }
+    .seat.violation { border-color: var(--warn) !important; box-shadow: 0 0 0 2px rgba(229,57,53,0.28); }
     .seat.locked::after { content: "🔒"; position: absolute; top: 4px; right: 5px; font-size: 0.75rem; }
     .seat-num { font-size: 0.8rem; color: #546e7a; font-weight: bold; }
     .seat-name { font-size: 1.15rem; font-weight: bold; margin-top: 2px; }
-    .seat-warn { font-size: 0.7rem; color: var(--warn); margin-top: 3px; font-weight: bold; }
+    .seat-warn { font-size: 0.72rem; color: var(--warn); margin-top: 3px; font-weight: bold; line-height: 1.25; }
+    .seat-warn.origin { color: var(--same-seat); }
 
     .history-panel {
       margin-top: 20px; background: var(--card); padding: 16px; border-radius: 10px;
       box-shadow: 0 2px 6px rgba(0,0,0,0.06);
     }
-    .history-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .history-hint { font-size: 0.85rem; color: #607d8b; font-weight: normal; margin-left: 6px; }
+    .history-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     .history-chip {
-      padding: 6px 12px; background: #eceff1; border-radius: 16px; font-size: 0.85rem;
-      display: flex; align-items: center; gap: 6px;
+      padding: 7px 13px; background: #eceff1; border-radius: 18px; font-size: 0.88rem;
+      display: flex; align-items: center; gap: 6px; cursor: pointer;
+      border: 2px solid transparent; transition: 0.15s;
     }
-    .chip-del { cursor: pointer; color: #90a4ae; font-weight: bold; margin-left: 4px; }
+    .history-chip:hover { background: #e3f2fd; border-color: #90caf9; }
+    .history-chip.viewing { background: #fff3e0; border-color: #fb8c00; color: #e65100; font-weight: bold; }
+    .chip-del { cursor: pointer; color: #90a4ae; font-weight: bold; margin-left: 4px; padding: 0 3px; }
     .chip-del:hover { color: var(--warn); }
     .print-notes { display: none; margin-top: 16px; font-size: 0.9rem; line-height: 1.6; }
 
@@ -118,10 +146,10 @@
 
     @media print {
       body { background: #fff; padding: 0; }
-      header, .toolbar, .stats-bar, .history-panel, .seat-warn { display: none !important; }
-      .print-header { display: flex; }
+      header, .toolbar, .stats-bar, .toast-alert, .history-panel, .seat-warn { display: none !important; }
       .board-wrapper { box-shadow: none; padding: 0; }
-      .seat { border: 1px solid #333 !important; background: #fff !important; color: #000 !important; min-height: 68px; }
+      .board-date-bar { font-size: 1.25rem; color: #000; border-bottom: none; }
+      .seat { border: 1px solid #333 !important; background: #fff !important; color: #000 !important; min-height: 68px; box-shadow: none !important; }
       .seat.locked::after { content: ""; }
       .print-notes { display: block; }
     }
@@ -138,21 +166,23 @@
     </header>
 
     <div class="toolbar">
-      <button class="btn-primary" onclick="generateSeats()">🎲 電腦自動排座</button>
+      <button class="btn-primary" id="genBtn" onclick="generateSeats()">🎲 電腦自動排座</button>
+      <button class="btn-outline" id="undoBtn" onclick="undoMove()" disabled title="復原上一步調整 (快捷鍵 Ctrl+Z)">↩️ 復原</button>
       <button class="btn-outline" id="lockModeBtn" onclick="toggleLockMode()">🔒 鎖定座位：關</button>
       <button class="btn-outline" onclick="toggleView()">🔄 切換視角</button>
       <button class="btn-outline" onclick="openModal('rosterModal')">📥 匯入名單</button>
       <button class="btn-outline" onclick="openModal('historyModal')">📥 匯入歷史座位</button>
-      <button class="btn-success" onclick="saveCurrentSeating()">💾 定案並存檔</button>
+      <button class="btn-success" id="saveBtn" onclick="saveCurrentSeating()">💾 定案並存檔</button>
       <button class="btn-outline" onclick="printBoard()">🖨️ 列印</button>
     </div>
 
     <div class="stats-bar" id="statsBar">載入中...</div>
+    <div class="toast-alert" id="toastAlert"></div>
 
     <div class="board-wrapper">
-      <div class="print-header" id="printHeader">
-        <span id="printTitle">805班 座位表</span>
-        <span id="printDate"></span>
+      <div class="board-date-bar">
+        <span id="boardTitleText">805班 座位表</span>
+        <span id="boardDateText"></span>
       </div>
 
       <div id="topPodium" class="podium" style="display:none;">講台（導師視角）</div>
@@ -172,7 +202,8 @@
     </div>
 
     <div class="history-panel">
-      <strong>歷史座位紀錄（系統自動比對最新 2 筆）：</strong>
+      <strong>歷史座位紀錄（系統自動比對最新 2 筆）</strong>
+      <span class="history-hint">💡 點擊任一日期即可檢視當初的座位表</span>
       <div class="history-list" id="historyList"></div>
     </div>
   </div>
@@ -276,16 +307,20 @@ const firebaseConfig = {
     ];
 
     const COLS = 6;
+    const MAX_UNDO = 50;
     let ROWS = 5;
     let className = "805班";
     let STUDENTS = [];
     let studentMap = {};
     let history = [];
     let currentGrid = [];
+    let undoStack = [];
+    let viewingHistoryIdx = null; // null = 編輯目前排座；數字 = 檢視該筆歷史紀錄
     let lockedIndices = new Set();
     let selectedIdx = null;
     let lockMode = false;
     let teacherView = false;
+    let toastTimer = null;
     let db = null, fbTools = null;
 
     function getTodayRoc() {
@@ -293,11 +328,38 @@ const firebaseConfig = {
       return `${d.getFullYear() - 1911}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
     }
 
+    function showToast(msg) {
+      const el = document.getElementById("toastAlert");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.display = "none"; }, 5000);
+    }
+
+    function hideToast() {
+      clearTimeout(toastTimer);
+      document.getElementById("toastAlert").style.display = "none";
+    }
+
     function updateClassName(val) {
       className = val.trim() || "班級";
       localStorage.setItem("seating_class_name", className);
       document.title = `${className} 智慧排座位系統`;
-      document.getElementById("printTitle").textContent = `${className} 座位表`;
+      updateBoardHeader();
+    }
+
+    function updateBoardHeader() {
+      const titleEl = document.getElementById("boardTitleText");
+      const dateEl = document.getElementById("boardDateText");
+      if (viewingHistoryIdx !== null && history[viewingHistoryIdx]) {
+        const rec = history[viewingHistoryIdx];
+        const recClass = rec.className || className;
+        titleEl.textContent = `${recClass} 歷史座位表`;
+        dateEl.textContent = `日期：${rec.date}`;
+      } else {
+        titleEl.textContent = `${className} 座位表（目前排座）`;
+        dateEl.textContent = `日期：${getTodayRoc()}`;
+      }
     }
 
     function setStudents(list) {
@@ -314,6 +376,42 @@ const firebaseConfig = {
       } catch (e) { return null; }
     }
 
+    function pushUndoState() {
+      if (currentGrid.length === 0) return;
+      undoStack.push([...currentGrid]);
+      if (undoStack.length > MAX_UNDO) undoStack.shift();
+      updateToolbarButtons();
+    }
+
+    function updateToolbarButtons() {
+      const isViewing = viewingHistoryIdx !== null;
+      const undoBtn = document.getElementById("undoBtn");
+      undoBtn.disabled = isViewing || undoStack.length === 0;
+      undoBtn.textContent = undoStack.length > 0 ? `↩️ 復原 (${undoStack.length})` : "↩️ 復原";
+
+      document.getElementById("lockModeBtn").disabled = isViewing;
+      document.getElementById("saveBtn").disabled = isViewing;
+    }
+
+    function undoMove() {
+      if (viewingHistoryIdx !== null || undoStack.length === 0) return;
+      currentGrid = undoStack.pop();
+      selectedIdx = null;
+      hideToast();
+      updateToolbarButtons();
+      renderGrid();
+    }
+
+    // 支援鍵盤 Ctrl+Z / Cmd+Z 快速復原
+    document.addEventListener("keydown", e => {
+      const tag = document.activeElement ? document.activeElement.tagName : "";
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        undoMove();
+      }
+    });
+
     async function initApp() {
       const savedClass = localStorage.getItem("seating_class_name");
       if (savedClass) {
@@ -329,13 +427,13 @@ const firebaseConfig = {
       history = Array.isArray(savedHist) && savedHist.length > 0 ? savedHist : DEFAULT_HISTORY.map(h => ({ ...h, grid: [...h.grid] }));
 
       renderHistory();
-      generateSeats();
+      generateSeats(false);
 
-      if (firebase.apiKey && firebase.projectId) {
+      if (firebaseConfig.apiKey && firebaseConfig.projectId) {
         try {
           const appMod = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js");
           const fsMod = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
-          const app = appMod.initializeApp(firebase);
+          const app = appMod.initializeApp(firebaseConfig);
           db = fsMod.getFirestore(app);
           fbTools = fsMod;
 
@@ -348,7 +446,7 @@ const firebaseConfig = {
           if (!snap.empty) {
             history = snap.docs.map(d => d.data());
             renderHistory();
-            generateSeats();
+            generateSeats(false);
           }
         } catch (e) {
           console.warn("Firebase 連線略過，維持本機模式：", e);
@@ -367,26 +465,45 @@ const firebaseConfig = {
       return res.filter(n => n < totalCells);
     }
 
-    function buildPastNeighbors() {
-      const map = {};
-      STUDENTS.forEach(s => { map[s.id] = new Set(); });
-      history.slice(-2).forEach(record => {
+    // 建立前兩次的鄰居與「原本座位」對照表
+    function buildPastData() {
+      const neighbors = {};
+      const seats = {}; // sid -> { idx: "上次原位" | "前2次原位" | "連2次原位" }
+      STUDENTS.forEach(s => {
+        neighbors[s.id] = new Set();
+        seats[s.id] = {};
+      });
+
+      const recentTwo = history.slice(-2);
+      recentTwo.forEach((record, rIdx) => {
         if (!Array.isArray(record.grid)) return;
+        const isLatest = (rIdx === recentTwo.length - 1);
         const len = record.grid.length;
+
         record.grid.forEach((sid, idx) => {
-          if (!sid || !map[sid]) return;
+          if (!sid || !neighbors[sid]) return;
+          if (seats[sid][idx] && isLatest) {
+            seats[sid][idx] = "連2次原位";
+          } else if (isLatest) {
+            seats[sid][idx] = "上次原位";
+          } else {
+            seats[sid][idx] = "前2次原位";
+          }
+
           getNeighbors(idx, len).forEach(nIdx => {
             const nSid = record.grid[nIdx];
-            if (nSid) map[sid].add(nSid);
+            if (nSid) neighbors[sid].add(nSid);
           });
         });
       });
-      return map;
+      return { neighbors, seats };
     }
 
-    function checkSeatStatus(grid, idx, pastMap) {
+    function checkSeatStatus(grid, idx, pastData) {
       const sid = grid[idx];
-      if (!sid || !studentMap[sid]) return { ok: true, msg: "", penalty: 0 };
+      if (!sid || !studentMap[sid]) {
+        return { ok: true, hasRuleViolation: false, sameSeatLabel: "", msg: "", penalty: 0 };
+      }
       const me = studentMap[sid];
       const neighbors = getNeighbors(idx, grid.length)
         .map(n => grid[n])
@@ -397,16 +514,31 @@ const firebaseConfig = {
       let sameGender = false;
 
       neighbors.forEach(nSid => {
-        if (pastMap[sid] && pastMap[sid].has(nSid)) repeatCount++;
+        if (pastData.neighbors[sid] && pastData.neighbors[sid].has(nSid)) repeatCount++;
         if (studentMap[nSid].gender === me.gender) sameGender = true;
       });
 
       const diffRatio = total > 0 ? (total - repeatCount) / total : 1;
+      const sameSeatLabel = (pastData.seats[sid] && pastData.seats[sid][idx]) ? pastData.seats[sid][idx] : "";
+
       const msgs = [];
       let penalty = 0;
-      if (sameGender) { msgs.push("同性相鄰"); penalty += 10; }
-      if (diffRatio < 0.75) { msgs.push(`重複${repeatCount}/${total}`); penalty += (0.75 - diffRatio) * 10; }
-      return { ok: msgs.length === 0, msg: msgs.join("・"), penalty };
+      let hasRuleViolation = false;
+
+      if (sameGender) { msgs.push("同性相鄰"); penalty += 10; hasRuleViolation = true; }
+      if (diffRatio < 0.75) { msgs.push(`重複${repeatCount}/${total}`); penalty += (0.75 - diffRatio) * 10; hasRuleViolation = true; }
+      if (sameSeatLabel) {
+        msgs.push(sameSeatLabel);
+        penalty += (sameSeatLabel === "前2次原位" ? 3 : 5);
+      }
+
+      return {
+        ok: msgs.length === 0,
+        hasRuleViolation,
+        sameSeatLabel,
+        msg: msgs.join("・"),
+        penalty
+      };
     }
 
     function shuffle(arr) {
@@ -417,9 +549,18 @@ const firebaseConfig = {
       return arr;
     }
 
-    function generateSeats() {
+    function generateSeats(recordUndo = true) {
+      if (viewingHistoryIdx !== null) {
+        viewingHistoryIdx = null;
+        renderHistory();
+      }
+      if (recordUndo && currentGrid.length > 0) {
+        pushUndoState();
+      }
+      hideToast();
+
       const totalCells = ROWS * COLS;
-      const pastMap = buildPastNeighbors();
+      const pastData = buildPastData();
       const grid = new Array(totalCells).fill(null);
 
       // 保留鎖定座位
@@ -435,7 +576,6 @@ const firebaseConfig = {
       const boys  = shuffle(STUDENTS.filter(s => s.gender === "M" && !placed.has(s.id)).map(s => s.id));
       const unplacedCount = girls.length + boys.length;
 
-      // 找出可排座位（人數未滿時，從最後一排最右側開始留空）
       const freeIndices = [];
       for (let i = 0; i < totalCells; i++) {
         if (grid[i] === null) freeIndices.push(i);
@@ -449,7 +589,6 @@ const firebaseConfig = {
         else oddSlots.push(i);
       });
 
-      // 自動將人數較多的性別配對到格數較多的奇偶色塊，最大化蓮花座
       let girlSlots, boySlots;
       if ((girls.length >= boys.length) === (evenSlots.length >= oddSlots.length)) {
         girlSlots = evenSlots; boySlots = oddSlots;
@@ -473,7 +612,6 @@ const firebaseConfig = {
         if (i < leftoverSlots.length) grid[leftoverSlots[i]] = id;
       });
 
-      // 收集可互換的同性別座位
       const swappableGirls = [], swappableBoys = [];
       for (let i = 0; i < totalCells; i++) {
         if (lockedIndices.has(i) || !grid[i]) continue;
@@ -483,12 +621,12 @@ const firebaseConfig = {
 
       const calcTotalPenalty = g => {
         let sum = 0;
-        for (let i = 0; i < g.length; i++) sum += checkSeatStatus(g, i, pastMap).penalty;
+        for (let i = 0; i < g.length; i++) sum += checkSeatStatus(g, i, pastData).penalty;
         return sum;
       };
 
       let bestPenalty = calcTotalPenalty(grid);
-      for (let step = 0; step < 3000 && bestPenalty > 0; step++) {
+      for (let step = 0; step < 4000 && bestPenalty > 0; step++) {
         const pool = Math.random() < 0.5 ? swappableGirls : swappableBoys;
         if (pool.length < 2) continue;
         const a = pool[Math.floor(Math.random() * pool.length)];
@@ -506,53 +644,113 @@ const firebaseConfig = {
 
       currentGrid = grid;
       selectedIdx = null;
+      updateToolbarButtons();
+      renderGrid();
+    }
+
+    function viewHistoryRecord(idx) {
+      if (viewingHistoryIdx === idx) {
+        exitHistoryView();
+        return;
+      }
+      viewingHistoryIdx = idx;
+      selectedIdx = null;
+      hideToast();
+      renderHistory();
+      updateToolbarButtons();
+      renderGrid();
+    }
+
+    function exitHistoryView() {
+      viewingHistoryIdx = null;
+      selectedIdx = null;
+      renderHistory();
+      updateToolbarButtons();
       renderGrid();
     }
 
     function renderGrid() {
-      const pastMap = buildPastNeighbors();
+      const isViewing = viewingHistoryIdx !== null && history[viewingHistoryIdx];
+      const activeGrid = isViewing ? history[viewingHistoryIdx].grid : currentGrid;
+      const pastData = isViewing ? null : buildPastData();
+
+      updateBoardHeader();
+
       const container = document.getElementById("seatGrid");
       container.innerHTML = "";
 
-      const indices = Array.from({ length: currentGrid.length }, (_, i) => i);
+      const indices = Array.from({ length: activeGrid.length }, (_, i) => i);
       const displayOrder = teacherView ? [...indices].reverse() : indices;
 
-      let violationCount = 0;
+      let ruleViolationCount = 0;
+      const sameSeatStudents = [];
+
       displayOrder.forEach(idx => {
         const div = document.createElement("div");
-        const sid = currentGrid[idx];
+        const sid = activeGrid[idx];
         if (!sid || !studentMap[sid]) {
-          div.className = "seat empty";
-          if (selectedIdx === idx) div.classList.add("selected");
+          div.className = `seat empty ${isViewing ? "readonly" : ""}`;
+          if (!isViewing && selectedIdx === idx) div.classList.add("selected");
           div.textContent = "空位";
-          div.onclick = () => handleSeatClick(idx);
+          if (!isViewing) div.onclick = () => handleSeatClick(idx);
         } else {
           const st = studentMap[sid];
-          const status = checkSeatStatus(currentGrid, idx, pastMap);
-          if (!status.ok) violationCount++;
+          div.className = `seat ${st.gender === "M" ? "boy" : "girl"} ${isViewing ? "readonly" : ""}`;
 
-          div.className = `seat ${st.gender === "M" ? "boy" : "girl"}`;
-          if (selectedIdx === idx) div.classList.add("selected");
-          if (!status.ok) div.classList.add("violation");
-          if (lockedIndices.has(idx)) div.classList.add("locked");
+          let warnHtml = "";
+          if (!isViewing) {
+            const status = checkSeatStatus(activeGrid, idx, pastData);
+            if (status.hasRuleViolation) {
+              ruleViolationCount++;
+              div.classList.add("violation");
+            } else if (status.sameSeatLabel) {
+              div.classList.add("same-seat");
+            }
+            if (status.sameSeatLabel) {
+              sameSeatStudents.push(`${st.id}${st.name}(${status.sameSeatLabel})`);
+            }
+            if (selectedIdx === idx) div.classList.add("selected");
+            if (lockedIndices.has(idx)) div.classList.add("locked");
+
+            if (status.msg) {
+              const cls = status.hasRuleViolation ? "seat-warn" : "seat-warn origin";
+              warnHtml = `<div class="${cls}">⚠ ${status.msg}</div>`;
+            }
+            div.onclick = () => handleSeatClick(idx);
+          }
 
           div.innerHTML = `
             <div class="seat-num">${st.id}</div>
             <div class="seat-name">${st.name}</div>
-            ${status.msg ? `<div class="seat-warn">⚠ ${status.msg}</div>` : ""}
+            ${warnHtml}
           `;
-          div.onclick = () => handleSeatClick(idx);
         }
         container.appendChild(div);
       });
 
       const stats = document.getElementById("statsBar");
-      stats.innerHTML = violationCount === 0
-        ? `✅ <b>完美符合所有規則！</b>（共 ${STUDENTS.length} 人，蓮花座且全班與前兩次鄰居皆達 75% 以上不同。點擊任兩格可手動調整）`
-        : `⚠️ 目前有 <b>${violationCount}</b> 個座位未達標準（紅框標示），可再按一次自動排座或點擊座位手動互換。`;
+      if (isViewing) {
+        const rec = history[viewingHistoryIdx];
+        stats.className = "stats-bar history-mode";
+        stats.innerHTML = `
+          <span>📅 正在檢視歷史座位紀錄：<b>${rec.date}</b>（僅供檢視，您目前編輯的座位已保留）</span>
+          <button class="btn-warn" onclick="exitHistoryView()">🔙 返回目前排座</button>
+        `;
+      } else {
+        stats.className = "stats-bar";
+        if (ruleViolationCount === 0 && sameSeatStudents.length === 0) {
+          stats.innerHTML = `<span>✅ <b>完美符合所有規則！</b>（共 ${STUDENTS.length} 人，100% 蓮花座、與前兩次鄰居皆達 75% 以上不同，且無人坐到原本的位子）</span>`;
+        } else {
+          const parts = [];
+          if (ruleViolationCount > 0) parts.push(`鄰居/性別違規 <b>${ruleViolationCount}</b> 格（紅框）`);
+          if (sameSeatStudents.length > 0) parts.push(`坐到原本位子：<b>${sameSeatStudents.join("、")}</b>（橘/紅框）`);
+          stats.innerHTML = `<span>⚠️ 提醒：${parts.join("；")}。可點任兩格微調，或按「復原」。</span>`;
+        }
+      }
     }
 
     function handleSeatClick(idx) {
+      if (viewingHistoryIdx !== null) return;
       if (lockMode) {
         if (!currentGrid[idx]) return;
         if (lockedIndices.has(idx)) lockedIndices.delete(idx);
@@ -566,13 +764,32 @@ const firebaseConfig = {
       } else if (selectedIdx === idx) {
         selectedIdx = null;
       } else {
-        [currentGrid[selectedIdx], currentGrid[idx]] = [currentGrid[idx], currentGrid[selectedIdx]];
+        pushUndoState();
+        const a = selectedIdx, b = idx;
+        [currentGrid[a], currentGrid[b]] = [currentGrid[b], currentGrid[a]];
         selectedIdx = null;
+
+        // 檢查剛手動互換的學生是否坐到原本的位子，發出即時提醒
+        const pastData = buildPastData();
+        const alerts = [];
+        [a, b].forEach(pos => {
+          const sid = currentGrid[pos];
+          if (sid && pastData.seats[sid] && pastData.seats[sid][pos]) {
+            const st = studentMap[sid];
+            alerts.push(`${st.id} ${st.name}（坐到${pastData.seats[sid][pos]}）`);
+          }
+        });
+        if (alerts.length > 0) {
+          showToast(`🔔 原位提醒：${alerts.join("、")}！若不想讓學生重複坐原位，可按「↩️ 復原」或再調整。`);
+        } else {
+          hideToast();
+        }
       }
       renderGrid();
     }
 
     function toggleLockMode() {
+      if (viewingHistoryIdx !== null) return;
       lockMode = !lockMode;
       selectedIdx = null;
       const btn = document.getElementById("lockModeBtn");
@@ -591,12 +808,12 @@ const firebaseConfig = {
     }
 
     function printBoard() {
-      document.getElementById("printTitle").textContent = `${className} 座位表`;
-      document.getElementById("printDate").textContent = `日期：${getTodayRoc()}`;
+      updateBoardHeader();
       window.print();
     }
 
     async function saveCurrentSeating() {
+      if (viewingHistoryIdx !== null) return;
       const dateStr = prompt(`請輸入本次「${className}」座位表日期：`, getTodayRoc());
       if (!dateStr) return;
 
@@ -612,16 +829,20 @@ const firebaseConfig = {
           alert(`已儲存至本機（Firebase 雲端寫入失敗：${e.message}）`);
         }
       } else {
-        alert(`已將「${className} ${dateStr}」儲存至本機！下次排座將自動避開這次的鄰居。`);
+        alert(`已將「${className} ${dateStr}」儲存至本機！下次排座將自動避開這次的鄰居與原位。`);
       }
       renderHistory();
     }
 
-    function deleteHistory(idx) {
+    function deleteHistory(event, idx) {
+      event.stopPropagation();
       if (!confirm(`確定要刪除「${history[idx].date}」這筆紀錄嗎？`)) return;
+      if (viewingHistoryIdx === idx) viewingHistoryIdx = null;
+      else if (viewingHistoryIdx !== null && viewingHistoryIdx > idx) viewingHistoryIdx--;
       history.splice(idx, 1);
       localStorage.setItem("seating_history", JSON.stringify(history));
       renderHistory();
+      updateToolbarButtons();
       renderGrid();
     }
 
@@ -630,9 +851,12 @@ const firebaseConfig = {
       list.innerHTML = "";
       history.forEach((h, i) => {
         const isActive = i >= history.length - 2;
+        const isViewing = viewingHistoryIdx === i;
         const chip = document.createElement("div");
-        chip.className = "history-chip";
-        chip.innerHTML = `${h.date} ${isActive ? "<b style='color:#1976d2'>(比對中)</b>" : ""}<span class="chip-del" onclick="deleteHistory(${i})">×</span>`;
+        chip.className = `history-chip ${isViewing ? "viewing" : ""}`;
+        chip.title = "點擊檢視當次座位表";
+        chip.onclick = () => viewHistoryRecord(i);
+        chip.innerHTML = `📅 ${h.date} ${isActive ? "<b style='color:#1976d2'>(比對中)</b>" : ""}<span class="chip-del" title="刪除此紀錄" onclick="deleteHistory(event, ${i})">×</span>`;
         list.appendChild(chip);
       });
     }
@@ -662,9 +886,11 @@ const firebaseConfig = {
       if (list.length === 0) return alert("找不到有效的學生資料，請確認格式為「座號、姓名、性別」。");
       setStudents(list);
       lockedIndices.clear();
+      undoStack = [];
+      viewingHistoryIdx = null;
       localStorage.setItem("seating_roster", JSON.stringify(list));
       closeModal("rosterModal");
-      generateSeats();
+      generateSeats(false);
       alert(`成功匯入 ${list.length} 位學生名單！`);
     }
 
@@ -734,7 +960,7 @@ const firebaseConfig = {
               if (m) dateStr = m[1];
               el = el.previousElementSibling;
             }
-            imported.push({ date: dateStr || `匯入紀錄_${imported.length + 1}`, grid, createdAt: Date.now() + imported.length });
+            imported.push({ className, date: dateStr || `匯入紀錄_${imported.length + 1}`, grid, createdAt: Date.now() + imported.length });
           }
         });
 
@@ -744,7 +970,7 @@ const firebaseConfig = {
         localStorage.setItem("seating_history", JSON.stringify(history));
         closeModal("historyModal");
         renderHistory();
-        generateSeats();
+        generateSeats(false);
         alert(`成功從 Word 匯入 ${imported.length} 筆座位紀錄，已自動取最新 2 筆比對！`);
       } else {
         if (typeof XLSX === "undefined") {
@@ -759,11 +985,11 @@ const firebaseConfig = {
           for (let c = 0; c < 6; c++) grid.push(matchStudentId(seatRows[r][c]));
         }
         const dateStr = prompt("請輸入這份座位表的日期：", getTodayRoc()) || "匯入座位";
-        history.push({ date: dateStr, grid, createdAt: Date.now() });
+        history.push({ className, date: dateStr, grid, createdAt: Date.now() });
         localStorage.setItem("seating_history", JSON.stringify(history));
         closeModal("historyModal");
         renderHistory();
-        generateSeats();
+        generateSeats(false);
       }
     }
 
@@ -778,11 +1004,11 @@ const firebaseConfig = {
         for (let c = 0; c < 6; c++) grid.push(matchStudentId(seatRows[r][c]));
       }
       const dateStr = document.getElementById("historyDateInput").value.trim() || "手動匯入";
-      history.push({ date: dateStr, grid, createdAt: Date.now() });
+      history.push({ className, date: dateStr, grid, createdAt: Date.now() });
       localStorage.setItem("seating_history", JSON.stringify(history));
       closeModal("historyModal");
       renderHistory();
-      generateSeats();
+      generateSeats(false);
       alert(`已成功匯入「${dateStr}」座位表！`);
     }
 
