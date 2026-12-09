@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>805班 智慧排座位系統</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --boy-bg: #e3f2fd;
+      --boy-border: #90caf9;
+      --girl-bg: #fce4ec;
+      --girl-border: #f48fb1;
+      --selected: #ffb300;
+      --warn: #e53935;
+      --primary: #1976d2;
+      --text: #263238;
+    }
+    * { box-sizing: border-box; font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; }
+    body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); }
+    .container { max-width: 1050px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .status-badge { font-size: 0.85rem; padding: 4px 10px; border-radius: 12px; background: #e0e0e0; }
+    .status-badge.cloud { background: #c8e6c9; color: #1b5e20; }
+
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 10px; background: var(--card);
+      padding: 14px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+      margin-bottom: 16px; align-items: center;
+    }
+    button {
+      padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer;
+      font-size: 0.95rem; font-weight: bold; transition: 0.15s;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: #1565c0; }
+    .btn-success { background: #2e7d32; color: #fff; }
+    .btn-success:hover { background: #1b5e20; }
+    .btn-outline { background: #fff; border: 1px solid #b0bec5; color: var(--text); }
+    .btn-outline:hover { background: #eceff1; }
+    .btn-outline.active { background: #fff3e0; border-color: #fb8c00; color: #e65100; }
+
+    .stats-bar {
+      display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.9rem;
+      margin-bottom: 14px; padding: 10px 14px; background: var(--card); border-radius: 8px;
+    }
+    .board-wrapper {
+      background: var(--card); padding: 20px; border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+    .podium {
+      text-align: center; background: #eceff1; border: 2px solid #90a4ae;
+      padding: 10px; font-weight: bold; font-size: 1.1rem; border-radius: 6px;
+      margin: 12px 0; letter-spacing: 6px;
+    }
+    .col-labels {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px;
+      text-align: center; font-weight: bold; color: #607d8b; margin: 6px 0;
+    }
+    .grid {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px;
+    }
+    .seat {
+      position: relative; border-radius: 8px; padding: 14px 8px; text-align: center;
+      border: 2px solid transparent; cursor: pointer; user-select: none;
+      transition: transform 0.1s, box-shadow 0.1s; min-height: 76px;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+    }
+    .seat:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+    .seat.boy { background: var(--boy-bg); border-color: var(--boy-border); }
+    .seat.girl { background: var(--girl-bg); border-color: var(--girl-border); }
+    .seat.empty { background: #f5f5f5; border: 2px dashed #cfd8dc; color: #90a4ae; cursor: default; }
+    .seat.selected { outline: 3px solid var(--selected); transform: scale(1.03); z-index: 2; }
+    .seat.violation { border-color: var(--warn) !important; box-shadow: 0 0 0 2px rgba(229,57,53,0.25); }
+    .seat.locked::after {
+      content: "🔒"; position: absolute; top: 4px; right: 5px; font-size: 0.75rem;
+    }
+    .seat-num { font-size: 0.8rem; color: #546e7a; font-weight: bold; }
+    .seat-name { font-size: 1.15rem; font-weight: bold; margin-top: 2px; }
+    .seat-warn { font-size: 0.7rem; color: var(--warn); margin-top: 3px; font-weight: bold; }
+
+    .history-panel {
+      margin-top: 20px; background: var(--card); padding: 16px; border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    .history-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+    .history-chip {
+      padding: 6px 12px; background: #eceff1; border-radius: 16px; font-size: 0.85rem;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .print-notes { display: none; margin-top: 16px; font-size: 0.9rem; line-height: 1.6; }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .toolbar, .stats-bar, .history-panel, .status-badge, .seat-warn { display: none !important; }
+      .board-wrapper { box-shadow: none; padding: 0; }
+      .seat { border: 1px solid #333 !important; background: #fff !important; color: #000 !important; min-height: 68px; }
+      .seat.locked::after { content: ""; }
+      .print-notes { display: block; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1 id="pageTitle">805班 智慧排座位系統</h1>
+      <span id="dbStatus" class="status-badge">儲存模式：本機暫存 (LocalStorage)</span>
+    </header>
+
+    <div class="toolbar">
+      <button class="btn-primary" onclick="generateSeats()">🎲 電腦自動排座</button>
+      <button class="btn-outline" id="lockModeBtn" onclick="toggleLockMode()">🔒 鎖定座位模式：關</button>
+      <button class="btn-outline" onclick="toggleView()">🔄 切換視角（講台上下）</button>
+      <button class="btn-success" onclick="saveCurrentSeating()">💾 定案並存檔</button>
+      <button class="btn-outline" onclick="window.print()">🖨️ 列印座位表</button>
+    </div>
+
+    <div class="stats-bar" id="statsBar">
+      <span>操作提示：點擊兩位學生即可<b>手動互換位置</b>。系統會即時檢查與前兩次的鄰居重複率。</span>
+    </div>
+
+    <div class="board-wrapper">
+      <div id="topPodium" class="podium" style="display:none;">講台（導師視角）</div>
+      <div id="topCols" class="col-labels" style="display:none;"><div>6</div><div>5</div><div>4</div><div>3</div><div>2</div><div>1</div></div>
+
+      <div class="grid" id="seatGrid"></div>
+
+      <div id="bottomCols" class="col-labels"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div></div>
+      <div id="bottomPodium" class="podium">講台</div>
+
+      <div class="print-notes">
+        <strong>注意事項：</strong><br/>
+        1. 連續多次坐在同一個位子，可以告訴老師協助重新評估。<br/>
+        2. 若有視力、聽力、或特殊狀況，請私下向老師說明以利優先安排。<br/>
+        3. 調整座位時請放輕動作與聲量，避免拖拉桌椅產生噪音或影響隔壁班上課。
+      </div>
+    </div>
+
+    <div class="history-panel">
+      <strong>歷史座位紀錄（系統自動比對最新 2 筆）：</strong>
+      <div class="history-list" id="historyList"></div>
+    </div>
+  </div>
+
+  <!-- Firebase SDK (填入下方設定後自動啟用雲端同步) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, query, orderBy } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+    // ==========================================
+    // 1. Firebase 設定區（請替換為您的專案金鑰）
+    // ==========================================
+    const firebaseConfig = {
+      apiKey: "",           // 填入後即自動啟用雲端 Firestore
+      authDomain: "",
+      projectId: "",
+      storageBucket: "",
+      messagingSenderId: "",
+      appId: ""
+    };
+
+    let db = null;
+    if (firebaseConfig.apiKey && firebaseConfig.projectId) {
+      const app = initializeApp(firebaseConfig);
+      db = getFirestore(app);
+      const badge = document.getElementById("dbStatus");
+      badge.textContent = "儲存模式：Firebase 雲端同步";
+      badge.classList.add("cloud");
+    }
+
+    // ==========================================
+    // 2. 805 班學生名單 (15女, 14男)
+    // ==========================================
+    const STUDENTS = [
+      { id: "01", name: "李心彤", gender: "F" }, { id: "02", name: "林靚", gender: "F" },
+      { id: "03", name: "邱苡姮", gender: "F" }, { id: "04", name: "洪喬恩", gender: "F" },
+      { id: "05", name: "張家恩", gender: "F" }, { id: "06", name: "張鈺暄", gender: "F" },
+      { id: "07", name: "許云柔", gender: "F" }, { id: "08", name: "陳品慈", gender: "F" },
+      { id: "09", name: "陳禹霏", gender: "F" }, { id: "10", name: "陳臻", gender: "F" },
+      { id: "11", name: "游昕曈", gender: "F" }, { id: "12", name: "黃禹蓁", gender: "F" },
+      { id: "13", name: "楊婕妤", gender: "F" }, { id: "14", name: "謝羽妮", gender: "F" },
+      { id: "15", name: "李禹柔", gender: "F" }, { id: "16", name: "王翊丞", gender: "M" },
+      { id: "17", name: "朱天佑", gender: "M" }, { id: "18", name: "林長存", gender: "M" },
+      { id: "19", name: "林祐興", gender: "M" }, { id: "20", name: "林航辰", gender: "M" },
+      { id: "21", name: "洪翊晉", gender: "M" }, { id: "22", name: "范容瑞", gender: "M" },
+      { id: "23", name: "徐國舜", gender: "M" }, { id: "24", name: "張宗祐", gender: "M" },
+      { id: "25", name: "張淞傅", gender: "M" }, { id: "26", name: "陳東昇", gender: "M" },
+      { id: "27", name: "陳彥宇", gender: "M" }, { id: "28", name: "廖佐熙", gender: "M" },
+      { id: "29", name: "鄭楷霖", gender: "M" }
+    ];
+    const studentMap = Object.fromEntries(STUDENTS.map(s => [s.id, s]));
+
+    // ==========================================
+    // 3. 預設前兩次歷史紀錄 (115.11.05 & 115.11.25)
+    // ==========================================
+    const DEFAULT_HISTORY = [
+      {
+        date: "115.11.05",
+        grid: [
+          "13","16","08","27","04","19",
+          "20","11","24","15","23","14",
+          "05","22","01","25","02","29",
+          "21","06","28","09","18","03",
+          "10","17","07","26","12",null
+        ]
+      },
+      {
+        date: "115.11.25",
+        grid: [
+          "08","13","22","15","16","01",
+          "12","24","03","19","11","21",
+          "18","06","28","09","25","07",
+          "04","23","14","17","10","27",
+          "20","02","26","05","29",null
+        ]
+      }
+    ];
+
+    const ROWS = 5, COLS = 6, EMPTY_IDX = 29; // 第5排第6列為空位
+    let history = [];
+    let currentGrid = new Array(30).fill(null);
+    let lockedIndices = new Set();
+    let selectedIdx = null;
+    let lockMode = false;
+    let teacherView = false;
+
+    // 載入歷史資料
+    async function loadHistory() {
+      if (db) {
+        const q = query(collection(db, "seating_history"), orderBy("createdAt", "asc"));
+        const snap = await getDocs(q);
+        history = snap.docs.map(d => d.data());
+      } else {
+        const saved = localStorage.getItem("805_seating_history");
+        history = saved ? JSON.parse(saved) : [];
+      }
+      if (history.length === 0) history = [...DEFAULT_HISTORY];
+      renderHistory();
+      generateSeats();
+    }
+
+    // 取得某格的前後左右鄰居索引
+    function getNeighbors(idx) {
+      const r = Math.floor(idx / COLS), c = idx % COLS;
+      const res = [];
+      if (r > 0) res.push((r - 1) * COLS + c);
+      if (r < ROWS - 1) res.push((r + 1) * COLS + c);
+      if (c > 0) res.push(r * COLS + (c - 1));
+      if (c < COLS - 1) res.push(r * COLS + (c + 1));
+      return res.filter(n => n !== EMPTY_IDX);
+    }
+
+    // 建立「前兩次」的歷史鄰居查詢表
+    function buildPastNeighbors() {
+      const map = {};
+      STUDENTS.forEach(s => map[s.id] = new Set());
+      const recentTwo = history.slice(-2);
+      recentTwo.forEach(record => {
+        record.grid.forEach((sid, idx) => {
+          if (!sid) return;
+          getNeighbors(idx).forEach(nIdx => {
+            const nSid = record.grid[nIdx];
+            if (nSid && map[sid]) map[sid].add(nSid);
+          });
+        });
+      });
+      return map;
+    }
+
+    // 計算單一格的違規狀態
+    function checkSeatStatus(grid, idx, pastMap) {
+      const sid = grid[idx];
+      if (!sid) return { ok: true, msg: "", penalty: 0 };
+      const me = studentMap[sid];
+      const neighbors = getNeighbors(idx).map(n => grid[n]).filter(Boolean);
+      const total = neighbors.length;
+      let repeatCount = 0;
+      let sameGender = false;
+
+      neighbors.forEach(nSid => {
+        if (pastMap[sid]?.has(nSid)) repeatCount++;
+        if (studentMap[nSid].gender === me.gender) sameGender = true;
+      });
+
+      const diffRatio = total > 0 ? (total - repeatCount) / total : 1;
+      const msgs = [];
+      let penalty = 0;
+      if (sameGender) { msgs.push("同性相鄰"); penalty += 10; }
+      if (diffRatio < 0.75) { msgs.push(`重複${repeatCount}/${total}`); penalty += (0.75 - diffRatio) * 10; }
+      return { ok: msgs.length === 0, msg: msgs.join("・"), penalty };
+    }
+
+    // 核心演算法：隨機蓮花座 + 快速同性交換優化
+    window.generateSeats = function() {
+      const pastMap = buildPastNeighbors();
+      const grid = new Array(30).fill(null);
+
+      // 保留已鎖定的學生
+      const placed = new Set();
+      lockedIndices.forEach(idx => {
+        if (currentGrid[idx]) {
+          grid[idx] = currentGrid[idx];
+          placed.add(currentGrid[idx]);
+        }
+      });
+
+      // 分類剩餘男女生與對應的蓮花座空位 (r+c 偶數放女生15格，奇數放男生14格)
+      const girls = STUDENTS.filter(s => s.gender === "F" && !placed.has(s.id)).map(s => s.id);
+      const boys  = STUDENTS.filter(s => s.gender === "M" && !placed.has(s.id)).map(s => s.id);
+      const shuffle = arr => arr.sort(() => Math.random() - 0.5);
+      shuffle(girls); shuffle(boys);
+
+      const girlSlots = [], boySlots = [];
+      for (let i = 0; i < 30; i++) {
+        if (i === EMPTY_IDX || grid[i] !== null) continue;
+        const r = Math.floor(i / COLS), c = i % COLS;
+        if ((r + c) % 2 === 0) girlSlots.push(i);
+        else boySlots.push(i);
+      }
+
+      girlSlots.forEach((slot, i) => grid[slot] = girls[i] || boys.pop());
+      boySlots.forEach((slot, i) => grid[slot] = boys[i] || girls.pop());
+
+      // 計算總懲罰分數
+      const calcTotalPenalty = g => {
+        let sum = 0;
+        for (let i = 0; i < 30; i++) sum += checkSeatStatus(g, i, pastMap).penalty;
+        return sum;
+      };
+
+      // 啟發式同性交換（最多嘗試 3000 次，通常 50 次內歸零）
+      let bestPenalty = calcTotalPenalty(grid);
+      for (let step = 0; step < 3000 && bestPenalty > 0; step++) {
+        const pool = Math.random() < 0.5 ? girlSlots : boySlots;
+        if (pool.length < 2) continue;
+        const a = pool[Math.floor(Math.random() * pool.length)];
+        const b = pool[Math.floor(Math.random() * pool.length)];
+        if (a === b) continue;
+
+        [grid[a], grid[b]] = [grid[b], grid[a]];
+        const newPenalty = calcTotalPenalty(grid);
+        if (newPenalty <= bestPenalty) {
+          bestPenalty = newPenalty;
+        } else {
+          [grid[a], grid[b]] = [grid[b], grid[a]]; // 還原
+        }
+      }
+
+      currentGrid = grid;
+      selectedIdx = null;
+      renderGrid();
+    };
+
+    // 渲染座位表
+    function renderGrid() {
+      const pastMap = buildPastNeighbors();
+      const container = document.getElementById("seatGrid");
+      container.innerHTML = "";
+
+      const indices = Array.from({ length: 30 }, (_, i) => i);
+      const displayOrder = teacherView ? [...indices].reverse() : indices;
+
+      let violationCount = 0;
+      displayOrder.forEach(idx => {
+        const div = document.createElement("div");
+        const sid = currentGrid[idx];
+        if (!sid) {
+          div.className = "seat empty";
+          div.textContent = "空位";
+        } else {
+          const st = studentMap[sid];
+          const status = checkSeatStatus(currentGrid, idx, pastMap);
+          if (!status.ok) violationCount++;
+
+          div.className = `seat ${st.gender === "M" ? "boy" : "girl"}`;
+          if (selectedIdx === idx) div.classList.add("selected");
+          if (!status.ok) div.classList.add("violation");
+          if (lockedIndices.has(idx)) div.classList.add("locked");
+
+          div.innerHTML = `
+            <div class="seat-num">${st.id}</div>
+            <div class="seat-name">${st.name}</div>
+            ${status.msg ? `<div class="seat-warn">⚠ ${status.msg}</div>` : ""}
+          `;
+          div.onclick = () => handleSeatClick(idx);
+        }
+        container.appendChild(div);
+      });
+
+      const stats = document.getElementById("statsBar");
+      stats.innerHTML = violationCount === 0
+        ? `✅ <b>完美符合所有規則！</b>（100% 蓮花座，且全班與前兩次鄰居皆達 75% 以上不同）`
+        : `⚠️ 目前有 <b>${violationCount}</b> 個座位未達標準（紅框標示），您可以再按一次自動排座，或直接點擊座位手動調整。`;
+    }
+
+    // 點擊座位：鎖定或互換
+    function handleSeatClick(idx) {
+      if (lockMode) {
+        if (lockedIndices.has(idx)) lockedIndices.delete(idx);
+        else lockedIndices.add(idx);
+        renderGrid();
+        return;
+      }
+      if (selectedIdx === null) {
+        selectedIdx = idx;
+      } else if (selectedIdx === idx) {
+        selectedIdx = null;
+      } else {
+        [currentGrid[selectedIdx], currentGrid[idx]] = [currentGrid[idx], currentGrid[selectedIdx]];
+        selectedIdx = null;
+      }
+      renderGrid();
+    }
+
+    window.toggleLockMode = function() {
+      lockMode = !lockMode;
+      selectedIdx = null;
+      const btn = document.getElementById("lockModeBtn");
+      btn.textContent = lockMode ? "🔒 鎖定座位模式：開（點學生鎖定）" : "🔒 鎖定座位模式：關";
+      btn.classList.toggle("active", lockMode);
+      renderGrid();
+    };
+
+    window.toggleView = function() {
+      teacherView = !teacherView;
+      document.getElementById("topPodium").style.display = teacherView ? "block" : "none";
+      document.getElementById("topCols").style.display = teacherView ? "grid" : "none";
+      document.getElementById("bottomPodium").style.display = teacherView ? "none" : "block";
+      document.getElementById("bottomCols").style.display = teacherView ? "none" : "grid";
+      renderGrid();
+    };
+
+    window.saveCurrentSeating = async function() {
+      const today = new Date();
+      const rocYear = today.getFullYear() - 1911;
+      const defaultDate = `${rocYear}.${String(today.getMonth()+1).padStart(2,"0")}.${String(today.getDate()).padStart(2,"0")}`;
+      const dateStr = prompt("請輸入本次座位表日期：", defaultDate);
+      if (!dateStr) return;
+
+      const record = { date: dateStr, grid: [...currentGrid], createdAt: Date.now() };
+      history.push(record);
+
+      if (db) {
+        await addDoc(collection(db, "seating_history"), record);
+        alert(`已將「${dateStr}」座位表儲存至 Firebase 雲端！`);
+      } else {
+        localStorage.setItem("805_seating_history", JSON.stringify(history));
+        alert(`已將「${dateStr}」座位表儲存至本機！下次排座將自動避開這次的鄰居。`);
+      }
+      renderHistory();
+    };
+
+    function renderHistory() {
+      const list = document.getElementById("historyList");
+      list.innerHTML = "";
+      history.forEach((h, i) => {
+        const isActive = i >= history.length - 2;
+        const chip = document.createElement("div");
+        chip.className = "history-chip";
+        chip.innerHTML = `${h.date} ${isActive ? "<b style='color:#1976d2'>(比對中)</b>" : ""}`;
+        list.appendChild(chip);
+      });
+    }
+
+    loadHistory();
+  </script>
+</body>
+</html>
