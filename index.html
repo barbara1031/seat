@@ -1,1293 +1,1008 @@
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>班級健促跑步追蹤器 (防覆蓋安全版)</title>
-    
-    <!-- 1. 網頁分頁標籤上的小圖示 (Favicon) -->
-    <link rel="icon" href="https://你的圖片網址.png">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>805班 智慧排座位系統</title>
+  <!-- 選用外掛：僅在「上傳 Excel/Word 檔案」時使用，離線或無法連線時不影響系統運作 -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --boy-bg: #e3f2fd;
+      --boy-border: #90caf9;
+      --girl-bg: #fce4ec;
+      --girl-border: #f48fb1;
+      --selected: #ffb300;
+      --warn: #e53935;
+      --same-seat: #ef6c00;
+      --primary: #1976d2;
+      --text: #263238;
+    }
+    * { box-sizing: border-box; font-family: "Microsoft JhengHei", "PingFang TC", sans-serif; }
+    body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); }
+    .container { max-width: 1050px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+    .title-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .class-input {
+      font-size: 1.45rem; font-weight: bold; color: var(--primary);
+      border: 2px dashed #90caf9; border-radius: 8px; padding: 4px 10px;
+      width: 130px; text-align: center; background: #fff; outline: none;
+    }
+    .class-input:focus { border-style: solid; border-color: var(--primary); background: #f0f7ff; }
+    h1 { margin: 0; font-size: 1.45rem; }
+    .status-badge { font-size: 0.85rem; padding: 4px 10px; border-radius: 12px; background: #e0e0e0; }
+    .status-badge.cloud { background: #c8e6c9; color: #1b5e20; }
 
-    <!-- 2. 給 Google Classroom、LINE 看的連結預覽設定 (OG 標籤) -->
-    <meta property="og:title" content="🏃‍♂️ 班級健促跑步追蹤器">
-    <meta property="og:description" content="全班一起累積跑步圈數，即時查看今日與累計 Top 5 英雄榜！">
-    <meta property="og:image" content="https://你的圖片網址.png">
+    .toolbar {
+      display: flex; flex-wrap: wrap; gap: 8px; background: var(--card);
+      padding: 14px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+      margin-bottom: 14px; align-items: center;
+    }
+    button {
+      padding: 8px 13px; border: none; border-radius: 6px; cursor: pointer;
+      font-size: 0.92rem; font-weight: bold; transition: 0.15s;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover:not(:disabled) { background: #1565c0; }
+    .btn-success { background: #2e7d32; color: #fff; }
+    .btn-success:hover:not(:disabled) { background: #1b5e20; }
+    .btn-warn { background: #ef6c00; color: #fff; }
+    .btn-warn:hover:not(:disabled) { background: #e65100; }
+    .btn-outline { background: #fff; border: 1px solid #b0bec5; color: var(--text); }
+    .btn-outline:hover:not(:disabled) { background: #eceff1; }
+    .btn-outline.active { background: #fff3e0; border-color: #fb8c00; color: #e65100; }
 
-    <!-- 引入 Firebase SDK -->
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    .stats-bar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 10px; font-size: 0.92rem; margin-bottom: 14px; padding: 10px 14px;
+      background: var(--card); border-radius: 8px; border-left: 4px solid var(--primary);
+    }
+    .stats-bar.history-mode {
+      background: #fff8e1; border-left-color: #fb8c00; color: #e65100; font-weight: bold;
+    }
 
-    <style>
-        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-        body { margin: 0; padding: 15px; background-color: #f4f6f9; color: #333; }
-        
-        .header-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
-        h1 { color: #1a56db; font-size: 20px; margin: 0; }
-        
-        /* 頂部按鈕區 */
-        .header-btns { display: flex; gap: 8px; }
-        .settings-toggle { background: #e5e7eb; border: none; padding: 6px 10px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; color: #374151; display: none; }
-        .auth-btn { background: #ef4444; border: none; padding: 6px 10px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; color: white; }
-        .auth-btn.logout { background: #4b5563; }
+    .toast-alert {
+      display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: 8px;
+      background: #fff3e0; border: 1px solid #ffb74d; color: #bf360c;
+      font-size: 0.92rem; font-weight: bold; animation: fadeIn 0.2s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 
-        .date-tag { color: #6b7280; font-size: 12px; margin-bottom: 10px; font-weight: bold; display: flex; align-items: center; gap: 6px; }
-        .history-mode-tag { background: #fef3c7; color: #d97706; padding: 2px 6px; border-radius: 4px; font-size: 11px; }
+    .board-wrapper {
+      background: var(--card); padding: 20px; border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+    }
+    .board-date-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #eceff1;
+      font-weight: bold; color: #455a64; font-size: 1rem;
+    }
+    .podium {
+      text-align: center; background: #eceff1; border: 2px solid #90a4ae;
+      padding: 10px; font-weight: bold; font-size: 1.1rem; border-radius: 6px;
+      margin: 12px 0; letter-spacing: 6px;
+    }
+    .col-labels {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px;
+      text-align: center; font-weight: bold; color: #607d8b; margin: 6px 0;
+    }
+    .grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+    .seat {
+      position: relative; border-radius: 8px; padding: 12px 6px; text-align: center;
+      border: 2px solid transparent; cursor: pointer; user-select: none;
+      transition: transform 0.1s, box-shadow 0.1s; min-height: 78px;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+    }
+    .seat:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+    .seat.readonly { cursor: default; }
+    .seat.readonly:hover { transform: none; box-shadow: none; }
+    .seat.boy { background: var(--boy-bg); border-color: var(--boy-border); }
+    .seat.girl { background: var(--girl-bg); border-color: var(--girl-border); }
+    .seat.empty { background: #f5f5f5; border: 2px dashed #cfd8dc; color: #90a4ae; }
+    .seat.selected { outline: 3px solid var(--selected); transform: scale(1.03); z-index: 2; }
+    .seat.same-seat { border-color: var(--same-seat) !important; box-shadow: 0 0 0 2px rgba(239,108,0,0.28); }
+    .seat.violation { border-color: var(--warn) !important; box-shadow: 0 0 0 2px rgba(229,57,53,0.28); }
+    .seat.locked::after { content: "🔒"; position: absolute; top: 4px; right: 5px; font-size: 0.75rem; }
+    .seat-num { font-size: 0.8rem; color: #546e7a; font-weight: bold; }
+    .seat-name { font-size: 1.15rem; font-weight: bold; margin-top: 2px; }
+    .seat-warn { font-size: 0.72rem; color: var(--warn); margin-top: 3px; font-weight: bold; line-height: 1.25; }
+    .seat-warn.origin { color: var(--same-seat); }
 
-        /* 模式提示條 */
-        .status-banner { padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: bold; text-align: center; margin-bottom: 10px; border: 1px solid transparent; }
-        .status-banner.view-only { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
-        .status-banner.admin { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+    .history-panel {
+      margin-top: 20px; background: var(--card); padding: 16px; border-radius: 10px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    .history-hint { font-size: 0.85rem; color: #607d8b; font-weight: normal; margin-left: 6px; }
+    .history-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .history-chip {
+      padding: 7px 13px; background: #eceff1; border-radius: 18px; font-size: 0.88rem;
+      display: flex; align-items: center; gap: 6px; cursor: pointer;
+      border: 2px solid transparent; transition: 0.15s;
+    }
+    .history-chip:hover { background: #e3f2fd; border-color: #90caf9; }
+    .history-chip.viewing { background: #fff3e0; border-color: #fb8c00; color: #e65100; font-weight: bold; }
+    .chip-del { cursor: pointer; color: #90a4ae; font-weight: bold; margin-left: 4px; padding: 0 3px; }
+    .chip-del:hover { color: var(--warn); }
+    .print-notes { display: none; margin-top: 16px; font-size: 0.9rem; line-height: 1.6; }
 
-        .sync-status { background: #fef3c7; color: #92400e; font-size: 11px; padding: 4px 8px; border-radius: 4px; text-align: center; margin-bottom: 10px; font-weight: bold; }
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+      justify-content: center; align-items: center; z-index: 100; padding: 16px;
+    }
+    .modal {
+      background: #fff; border-radius: 12px; max-width: 560px; width: 100%;
+      padding: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    }
+    .modal h3 { margin-top: 0; }
+    .modal textarea {
+      width: 100%; height: 140px; margin: 10px 0; padding: 10px;
+      border: 1px solid #cfd8dc; border-radius: 6px; font-size: 0.9rem;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 
-        /* 設定與批量補登彈窗 */
-        .settings-card { background: white; border: 2px solid #3b82f6; padding: 14px; border-radius: 10px; margin-bottom: 15px; display: none; }
-        .settings-card.active { display: block; }
-        .settings-group { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
-        .settings-row { display: flex; justify-content: space-between; align-items: center; }
-        .settings-input { padding: 5px 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; }
-
-        /* 批量補登格狀表單 */
-        .bulk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(115px, 1fr)); gap: 6px; margin-top: 8px; max-height: 240px; overflow-y: auto; padding: 6px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; }
-        .bulk-item { display: flex; justify-content: space-between; align-items: center; background: white; padding: 4px 6px; border-radius: 4px; border: 1px solid #cbd5e1; font-size: 12px; }
-        .bulk-item input { width: 46px; padding: 3px; text-align: center; border: 1px solid #94a3b8; border-radius: 4px; font-weight: bold; color: #1d4ed8; }
-
-        /* 全班解鎖進度條卡片 */
-        .unlock-card { background: linear-gradient(135deg, #1e3a8a, #3b82f6); color: white; padding: 15px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-        .unlock-title { font-size: 14px; font-weight: bold; display: flex; justify-content: space-between; margin-bottom: 8px; }
-        .progress-bar-bg { background: rgba(255,255,255,0.25); height: 16px; border-radius: 8px; overflow: hidden; position: relative; }
-        .progress-bar-fill { background: #34d399; height: 100%; width: 0%; transition: width 0.5s ease-in-out; }
-        .unlock-status { font-size: 12px; margin-top: 6px; text-align: right; opacity: 0.9; }
-
-        /* 分頁切換 */
-        .tabs { display: flex; gap: 6px; margin-bottom: 12px; }
-        .tab-btn { flex: 1; padding: 10px 4px; border: none; background: #e0e6ed; font-size: 13px; font-weight: bold; border-radius: 8px; cursor: pointer; color: #4b5563; }
-        .tab-btn.active { background: #1a56db; color: white; }
-        .page { display: none; }
-        .page.active { display: block; }
-
-        /* 限時關門控制區 */
-        .timer-box { background: #fff3cd; border: 2px solid #ffeeba; padding: 10px; border-radius: 10px; text-align: center; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; transition: all 0.3s; }
-        .timer-box.time-up { background: #fee2e2; border-color: #ef4444; }
-        .timer-display { font-size: 20px; font-weight: bold; color: #856404; }
-        .timer-box.time-up .timer-display { color: #dc2626; }
-        .timer-btn { background: #d97706; color: white; border: none; padding: 6px 12px; border-radius: 6px; font-weight: bold; cursor: pointer; }
-
-        /* 記圈大按鈕區 */
-        .student-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 10px; }
-        .seat-card { position: relative; background: white; border: 2px solid #e5e7eb; border-radius: 10px; padding: 14px 5px 8px 5px; text-align: center; cursor: pointer; transition: all 0.2s; user-select: none; }
-        .seat-card:active { transform: scale(0.95); }
-        .seat-card.disabled { cursor: default; }
-        .seat-card.disabled:active { transform: none; }
-        
-        .seat-card.has-run { background: #e0f2fe; border-color: #2563eb; }
-        .seat-card.has-run .seat-name { color: #1d4ed8; font-weight: bold; }
-        
-        .seat-card.on-leave { background: #f3f4f6; border-color: #d1d5db; opacity: 0.7; }
-        .seat-card.on-leave .seat-name { color: #9ca3af; text-decoration: line-through; }
-
-        .card-btn { position: absolute; top: 3px; font-size: 10px; padding: 2px 4px; border-radius: 4px; border: none; cursor: pointer; font-weight: bold; }
-        .sub-btn { left: 3px; background: #fee2e2; color: #dc2626; border: 1px solid #fca5a5; }
-        .leave-btn { right: 3px; }
-        .leave-btn.is-off { background: #f3f4f6; color: #4b5563; border: 1px solid #d1d5db; }
-        .leave-btn.is-on { background: #ef4444; color: white; }
-
-        .seat-num { font-size: 17px; font-weight: bold; color: #1f2937; margin-top: 2px; }
-        .seat-name { font-size: 12px; color: #4b5563; margin-top: 1px; }
-        .today-laps { font-size: 12px; font-weight: bold; color: #059669; margin-top: 3px; }
-        .late-laps-tag { font-size: 10px; color: #dc2626; font-weight: normal; }
-        .total-laps { font-size: 11px; color: #9ca3af; margin-top: 1px; }
-
-        /* 排行榜與表格 */
-        .rank-card { background: white; padding: 15px; border-radius: 12px; margin-bottom: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
-        .rank-title { font-size: 15px; font-weight: bold; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
-        .rank-item { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f3f4f6; }
-        .rank-badge { font-weight: bold; width: 20px; }
-        .top-1 { color: #d97706; }
-        .top-2 { color: #4b5563; }
-        .top-3 { color: #b45309; }
-
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12px; }
-        th, td { border: 1px solid #e5e7eb; padding: 6px 4px; text-align: center; }
-        th { background-color: #f3f4f6; color: #374151; white-space: nowrap; }
-
-        .clickable-link { color: #2563eb; text-decoration: underline; cursor: pointer; font-weight: bold; }
-        .clickable-link:hover { color: #1d4ed8; }
-
-        /* 彈窗 */
-        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); display: none; justify-content: center; align-items: center; z-index: 1000; }
-        .modal-card { background: white; width: 90%; max-width: 420px; max-height: 80vh; border-radius: 12px; padding: 18px; overflow-y: auto; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
-        .modal-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e5e7eb; padding-bottom: 8px; margin-bottom: 12px; }
-        .modal-title { font-weight: bold; font-size: 15px; color: #1e3a8a; }
-        .close-modal-btn { background: #f3f4f6; border: none; font-size: 16px; font-weight: bold; cursor: pointer; border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; color: #4b5563; }
-
-        .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #10b981; color: white; padding: 10px 20px; border-radius: 20px; font-weight: bold; display: none; box-shadow: 0 4px 6px rgba(0,0,0,0.1); z-index: 99; }
-    </style>
+    @media print {
+      body { background: #fff; padding: 0; }
+      header, .toolbar, .stats-bar, .toast-alert, .history-panel, .seat-warn { display: none !important; }
+      .board-wrapper { box-shadow: none; padding: 0; }
+      .board-date-bar { font-size: 1.25rem; color: #000; border-bottom: none; }
+      .seat { border: 1px solid #333 !important; background: #fff !important; color: #000 !important; min-height: 68px; box-shadow: none !important; }
+      .seat.locked::after { content: ""; }
+      .print-notes { display: block; }
+    }
+  </style>
 </head>
 <body>
+  <div class="container">
+    <header>
+      <div class="title-group">
+        <input type="text" id="classNameInput" class="class-input" value="805班" title="點擊即可修改班級名稱" oninput="updateClassName(this.value)" />
+        <h1>智慧排座位系統</h1>
+      </div>
+      <span id="dbStatus" class="status-badge">儲存模式：本機暫存 (LocalStorage)</span>
+    </header>
 
-    <div class="header-bar">
-        <h1>🏃‍♂️ 班級健促追蹤器</h1>
-        <div class="header-btns">
-            <button class="settings-toggle" id="settingsToggleBtn" onclick="toggleSettings()">⚙️ 設定與補登</button>
-            <button class="auth-btn" id="authBtn" onclick="handleAuthClick()">🔒 教師登入</button>
-        </div>
-    </div>
-    
-    <div class="date-tag">
-        <span id="currentDateDisplay"></span>
-        <span id="historyModeBadge" class="history-mode-tag" style="display:none;">⚠️ 歷史補登模式</span>
-    </div>
-    <div class="sync-status" id="syncStatus">☁️ 雲端同步連線中，請稍候...</div>
-    <div id="statusBanner" class="status-banner view-only">👀 載入中...</div>
-
-    <!-- 自訂參數與批量補登面板 -->
-    <div class="settings-card" id="settingsCard">
-        <div class="settings-group">
-            <div style="font-weight:bold; color:#1a56db; border-bottom:1px solid #e5e7eb; padding-bottom:4px;">⚙️ 1. 基本參數設定 (永久保留)</div>
-            
-            <div class="settings-row">
-                <label>📅 切換紀錄日期:</label>
-                <div>
-                    <input type="date" id="cfgDate" class="settings-input" style="width: 125px;" onchange="handleDateSelectChange(this.value)">
-                    <button onclick="resetToTodayDate()" style="font-size:11px; padding:4px 6px; cursor:pointer;">回到今天</button>
-                </div>
-            </div>
-
-            <div class="settings-row">
-                <label>⏱️ 限時倒數設定:</label>
-                <div>
-                    <input type="number" id="cfgTimerMin" class="settings-input" style="width: 50px;" value="5" min="0"> 分
-                    <input type="number" id="cfgTimerSec" class="settings-input" style="width: 50px;" value="0" min="0" max="59"> 秒
-                </div>
-            </div>
-
-            <div class="settings-row">
-                <label>🎯 全班解鎖總圈數:</label>
-                <input type="number" id="cfgTarget" class="settings-input" style="width: 80px;" value="500" min="1">
-            </div>
-
-            <div class="settings-row">
-                <label>🎁 解鎖特權名稱:</label>
-                <input type="text" id="cfgReward" class="settings-input" style="width: 140px;" value="換座位 / 播電影">
-            </div>
-
-            <button onclick="saveSettings()" style="background:#2563eb; color:white; border:none; padding:8px; border-radius:6px; font-weight:bold; cursor:pointer;">💾 儲存基本參數</button>
-
-            <hr style="border:0; border-top:1px dashed #cbd5e1; margin:6px 0;">
-
-            <!-- 📝 批量補登歷史總圈數區塊 -->
-            <div style="font-weight:bold; color:#059669;">📝 2. 批量輸入歷史補登總圈數 (1～29號)</div>
-            <div style="font-size:11px; color:#64748b;">
-                直接輸入每位同學先前累積的「有效總圈數」（沒有跑的留白或填 0），按下匯入後會自動建立一筆「期初累計補登」紀錄並同步至雲端。
-            </div>
-            <div class="settings-row">
-                <label>📌 補登歸檔日期:</label>
-                <input type="date" id="bulkImportDate" class="settings-input" style="width: 135px;">
-            </div>
-            <div class="bulk-grid" id="bulkInputGrid"></div>
-            <button onclick="submitBulkImport()" style="background:#059669; color:white; border:none; padding:9px; border-radius:6px; font-weight:bold; cursor:pointer;">🚀 一鍵匯入補登總圈數</button>
-
-            <hr style="border:0; border-top:1px dashed #cbd5e1; margin:6px 0;">
-
-            <!-- 🛡️ 資料安全與備份救援區塊 -->
-            <div style="font-weight:bold; color:#d97706;">🛡️ 3. 資料備份與救援工具</div>
-            <div style="display:flex; gap:8px;">
-                <button onclick="restoreFromLocalBackup()" style="flex:1; background:#f59e0b; color:white; border:none; padding:7px; border-radius:6px; font-size:12px; font-weight:bold; cursor:pointer;">🔄 從本機自動備份救援</button>
-            </div>
-        </div>
+    <div class="toolbar">
+      <button class="btn-primary" id="genBtn" onclick="generateSeats()">🎲 電腦自動排座</button>
+      <button class="btn-outline" id="undoBtn" onclick="undoMove()" disabled title="復原上一步調整 (快捷鍵 Ctrl+Z)">↩️ 復原</button>
+      <button class="btn-outline" id="lockModeBtn" onclick="toggleLockMode()">🔒 鎖定座位：關</button>
+      <button class="btn-outline" onclick="toggleView()">🔄 切換視角</button>
+      <button class="btn-outline" onclick="openModal('rosterModal')">📥 匯入名單</button>
+      <button class="btn-outline" onclick="openModal('historyModal')">📥 匯入歷史座位</button>
+      <button class="btn-success" id="saveBtn" onclick="saveCurrentSeating()">💾 定案並存檔</button>
+      <button class="btn-outline" onclick="printBoard()">🖨️ 列印</button>
     </div>
 
-    <!-- 全班解鎖進度條 -->
-    <div class="unlock-card">
-        <div class="unlock-title">
-            <span>🎯 目標：<span id="displayReward">換座位 / 播電影</span></span>
-            <span id="progressPercent">0%</span>
-        </div>
-        <div class="progress-bar-bg">
-            <div class="progress-bar-fill" id="progressBar"></div>
-        </div>
-        <div class="unlock-status" id="progressText">全班累積有效 0 / 500 圈 (還差 500 圈)</div>
+    <div class="stats-bar" id="statsBar">載入中...</div>
+    <div class="toast-alert" id="toastAlert"></div>
+
+    <div class="board-wrapper">
+      <div class="board-date-bar">
+        <span id="boardTitleText">805班 座位表</span>
+        <span id="boardDateText"></span>
+      </div>
+
+      <div id="topPodium" class="podium" style="display:none;">講台（導師視角）</div>
+      <div id="topCols" class="col-labels" style="display:none;"><div>6</div><div>5</div><div>4</div><div>3</div><div>2</div><div>1</div></div>
+
+      <div class="grid" id="seatGrid"></div>
+
+      <div id="bottomCols" class="col-labels"><div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div></div>
+      <div id="bottomPodium" class="podium">講台</div>
+
+      <div class="print-notes">
+        <strong>注意事項：</strong><br/>
+        1. 連續多次坐在同一個位子，可以告訴老師協助重新評估。<br/>
+        2. 若有視力、聽力、或特殊狀況，請私下向老師說明以利優先安排。<br/>
+        3. 調整座位時請放輕動作與聲量，避免拖拉桌椅產生噪音或影響隔壁班上課。
+      </div>
     </div>
 
-    <!-- 分頁選單 -->
-    <div class="tabs">
-        <button class="tab-btn" id="inputTabBtn" onclick="switchTab('input-page')" style="display:none;">⚡ 快速記圈</button>
-        <button class="tab-btn active" id="rankTabBtn" onclick="switchTab('rank-page')">🏆 今日/累計 Top 5</button>
-        <button class="tab-btn" id="backendTabBtn" onclick="switchTab('backend-page')">📊 後端數據</button>
+    <div class="history-panel">
+      <strong>歷史座位紀錄（系統自動比對最新 1 筆）</strong>
+      <span class="history-hint">💡 點擊任一日期即可檢視當初的座位表</span>
+      <div class="history-list" id="historyList"></div>
     </div>
+  </div>
 
-    <!-- 頁面 1：記圈 + 限時關門 (僅管理員可見) -->
-    <div id="input-page" class="page">
-        <div class="timer-box" id="timerBox">
-            <div>
-                <span style="font-size: 12px; display: block;" id="timerLabel">⏱️ 限時關門倒數</span>
-                <span class="timer-display" id="timerDisplay">05:00</span>
-            </div>
-            <button class="timer-btn" id="timerBtn" onclick="toggleTimer()">開始計時</button>
-        </div>
-
-        <div style="margin-bottom: 10px; color: #6b7280; font-size: 12px; text-align: center;">
-            點擊卡片 +1 圈｜點擊 [-1] 扣圈｜時間到後仍可登記(不計入目標)
-        </div>
-        <div class="student-grid" id="studentGrid"></div>
+  <!-- 匯入名單視窗 -->
+  <div class="modal-backdrop" id="rosterModal">
+    <div class="modal">
+      <h3>📥 匯入學生名單及性別</h3>
+      <p style="font-size:0.9rem;color:#546e7a;">
+        方法一：直接上傳 Excel 檔（<code>.xlsx</code> / <code>.csv</code>）：<br/>
+        <input type="file" id="rosterFile" accept=".xlsx,.xls,.csv" onchange="handleRosterFile(event)" style="margin-top:6px;" />
+      </p>
+      <p style="font-size:0.9rem;color:#546e7a;margin-bottom:4px;">
+        方法二：或直接從 Excel 複製「座號、姓名、性別」貼在下方：
+      </p>
+      <textarea id="rosterText" placeholder="範例：&#10;01	李心彤	女&#10;02	林靚	女&#10;16	王翊丞	男"></textarea>
+      <div class="modal-actions">
+        <button class="btn-outline" onclick="closeModal('rosterModal')">取消</button>
+        <button class="btn-primary" onclick="importRosterFromText()">確認匯入名單</button>
+      </div>
     </div>
+  </div>
 
-    <!-- 頁面 2：今日與累計男女 Top 5 -->
-    <div id="rank-page" class="page active">
-        <div style="font-weight:bold; color:#1e3a8a; margin-bottom:8px; font-size:14px;">
-            <span>⚡ 當日 / 最近一次跑步英雄榜</span>
-        </div>
-        <div class="rank-card">
-            <div class="rank-title" style="color: #2563eb;">
-                <span>👦 男生跑步 Top 5</span>
-                <span id="maleRankDate" style="font-size:12px; color:#6b7280; font-weight:normal;"></span>
-            </div>
-            <div id="maleRankList"></div>
-        </div>
-        <div class="rank-card">
-            <div class="rank-title" style="color: #db2777;">
-                <span>👧 女生跑步 Top 5</span>
-                <span id="femaleRankDate" style="font-size:12px; color:#6b7280; font-weight:normal;"></span>
-            </div>
-            <div id="femaleRankList"></div>
-        </div>
-
-        <hr style="border:0; border-top:1px dashed #cbd5e1; margin:16px 0 12px 0;">
-
-        <div style="font-weight:bold; color:#1e3a8a; margin-bottom:8px; font-size:14px;">
-            <span>🏆 全學期累計有效圈數 Top 5</span>
-        </div>
-        <div class="rank-card">
-            <div class="rank-title" style="color: #2563eb;">
-                <span>👦 男生累計總排名 Top 5</span>
-            </div>
-            <div id="maleCumRankList"></div>
-        </div>
-        <div class="rank-card">
-            <div class="rank-title" style="color: #db2777;">
-                <span>👧 女生累計總排名 Top 5</span>
-            </div>
-            <div id="femaleCumRankList"></div>
-        </div>
+  <!-- 匯入歷史座位視窗 -->
+  <div class="modal-backdrop" id="historyModal">
+    <div class="modal">
+      <h3>📥 匯入歷史座位表</h3>
+      <p style="font-size:0.9rem;color:#546e7a;">
+        方法一：直接上傳 Word 座位表（<code>.docx</code>）或 Excel 檔（<code>.xlsx</code>）：<br/>
+        <input type="file" id="historyFile" accept=".docx,.xlsx,.xls,.csv" onchange="handleHistoryFile(event)" style="margin-top:6px;" />
+      </p>
+      <p style="font-size:0.9rem;color:#546e7a;margin-bottom:4px;">
+        方法二：或直接從 Word / Excel 複製座位表格貼在下方：<br/>
+        日期：<input type="text" id="historyDateInput" placeholder="例如 115.11.25" style="padding:4px 8px;border:1px solid #ccc;border-radius:4px;" />
+      </p>
+      <textarea id="historyText" placeholder="直接貼上 5 排 × 6 列的座位表格內容（空位請填 x）"></textarea>
+      <div class="modal-actions">
+        <button class="btn-outline" onclick="closeModal('historyModal')">取消</button>
+        <button class="btn-primary" onclick="importHistoryFromText()">確認匯入座位</button>
+      </div>
     </div>
+  </div>
 
-    <!-- 頁面 3：後端歷史數據 -->
-    <div id="backend-page" class="page">
-        <div class="rank-card">
-            <div class="rank-title">
-                <span>📅 選擇歷史日期查詢</span>
-                <select id="historyDateSelect" onchange="renderHistoryRankings()" style="padding: 4px; font-size: 13px;"></select>
-            </div>
+  <script>
+    // ==========================================
+    // 1. Firebase 設定區（填入後自動啟用雲端同步）
+    // ==========================================
+ // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+const firebaseConfig = {
+  apiKey: "AIzaSyAU54W1JhOfDGulKenfrOFusePpjNkag6c",
+  authDomain: "seat-b2938.firebaseapp.com",
+  projectId: "seat-b2938",
+  storageBucket: "seat-b2938.firebasestorage.app",
+  messagingSenderId: "422718995018",
+  appId: "1:422718995018:web:4d011cb0eefcd683ed04b3",
+  measurementId: "G-3SJZ0D5Z47"
+};
+    // ==========================================
+    // 2. 預設名單與歷史座位（僅自動比對最新 1 筆）
+    // ==========================================
+    const DEFAULT_STUDENTS = [
+      { id: "01", name: "李心彤", gender: "F" }, { id: "02", name: "林靚", gender: "F" },
+      { id: "03", name: "邱苡姮", gender: "F" }, { id: "04", name: "洪喬恩", gender: "F" },
+      { id: "05", name: "張家恩", gender: "F" }, { id: "06", name: "張鈺暄", gender: "F" },
+      { id: "07", name: "許云柔", gender: "F" }, { id: "08", name: "陳品慈", gender: "F" },
+      { id: "09", name: "陳禹霏", gender: "F" }, { id: "10", name: "陳臻", gender: "F" },
+      { id: "11", name: "游昕曈", gender: "F" }, { id: "12", name: "黃禹蓁", gender: "F" },
+      { id: "13", name: "楊婕妤", gender: "F" }, { id: "14", name: "謝羽妮", gender: "F" },
+      { id: "15", name: "李禹柔", gender: "F" }, { id: "16", name: "王翊丞", gender: "M" },
+      { id: "17", name: "朱天佑", gender: "M" }, { id: "18", name: "林長存", gender: "M" },
+      { id: "19", name: "林祐興", gender: "M" }, { id: "20", name: "林航辰", gender: "M" },
+      { id: "21", name: "洪翊晉", gender: "M" }, { id: "22", name: "范容瑞", gender: "M" },
+      { id: "23", name: "徐國舜", gender: "M" }, { id: "24", name: "張宗祐", gender: "M" },
+      { id: "25", name: "張淞傅", gender: "M" }, { id: "26", name: "陳東昇", gender: "M" },
+      { id: "27", name: "陳彥宇", gender: "M" }, { id: "28", name: "廖佐熙", gender: "M" },
+      { id: "29", name: "鄭楷霖", gender: "M" }
+    ];
 
-            <div class="rank-title" style="margin-top: 8px;">
-                <span>🔀 資料排序方式</span>
-                <select id="historySortSelect" onchange="renderHistoryRankings()" style="padding: 4px; font-size: 13px;">
-                    <option value="seat">1. 依座號順序 (1 ➔ 29)</option>
-                    <option value="top5">2. 依累計 Top 5 次數 (多 ➔ 少)</option>
-                    <option value="validTotal">3. 依累計限時圈數 (多 ➔ 少)</option>
-                </select>
-            </div>
+    const DEFAULT_HISTORY = [
+      {
+        date: "115.11.05",
+        grid: [
+          "13","16","08","27","04","19",
+          "20","11","24","15","23","14",
+          "05","22","01","25","02","29",
+          "21","06","28","09","18","03",
+          "10","17","07","26","12",null
+        ]
+      },
+      {
+        date: "115.11.25",
+        grid: [
+          "08","13","22","15","16","01",
+          "12","24","03","19","11","21",
+          "18","06","28","09","25","07",
+          "04","23","14","17","10","27",
+          "20","02","26","05","29",null
+        ]
+      }
+    ];
 
-            <div style="margin-top: 10px; display: flex; gap: 8px;">
-                <button onclick="exportCSV()" style="flex:1; background:#059669; color:white; border:none; padding:8px; border-radius:6px; font-weight:bold; cursor:pointer;">📥 匯出 CSV 表格</button>
-            </div>
-        </div>
+    const COLS = 6;
+    const MAX_UNDO = 50;
+    const COMPARE_COUNT = 1; // 僅比對最新 1 筆歷史座位
+    let ROWS = 5;
+    let className = "805班";
+    let STUDENTS = [];
+    let studentMap = {};
+    let history = [];
+    let currentGrid = [];
+    let undoStack = [];
+    let viewingHistoryIdx = null;
+    let lockedIndices = new Set();
+    let selectedIdx = null;
+    let lockMode = false;
+    let teacherView = false;
+    let toastTimer = null;
+    let db = null, fbTools = null;
 
-        <div class="rank-card">
-            <div class="rank-title" style="color:#1e3a8a;">📊 當日全班紀錄與累計 Top 5 統計</div>
-            <div style="font-size:11px; color:#6b7280; margin-bottom:6px;">💡 提示：點擊「Top5次數」或「累計圈數」藍字可查看明細</div>
-            <div style="overflow-x: auto;">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>序號</th>
-                            <th>座號</th>
-                            <th>姓名</th>
-                            <th>性別</th>
-                            <th>當日總圈</th>
-                            <th>當日限時圈</th>
-                            <th>超時圈</th>
-                            <th>累計Top5次數</th>
-                            <th>累計限時圈</th>
-                            <th>今日狀態</th>
-                        </tr>
-                    </thead>
-                    <tbody id="historyTableBody"></tbody>
-                </table>
-            </div>
-        </div>
-    </div>
+    function getTodayRoc() {
+      const d = new Date();
+      return `${d.getFullYear() - 1911}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
+    }
 
-    <!-- 明細彈窗 -->
-    <div id="detailModal" class="modal-overlay">
-        <div class="modal-card">
-            <div class="modal-header">
-                <div class="modal-title" id="modalTitle">詳細紀錄</div>
-                <button class="close-modal-btn" onclick="closeModal()">✕</button>
-            </div>
-            <div id="modalBody"></div>
-        </div>
-    </div>
+    function showToast(msg) {
+      const el = document.getElementById("toastAlert");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => { el.style.display = "none"; }, 5000);
+    }
 
-    <div id="toast" class="toast">已成功！</div>
+    function hideToast() {
+      clearTimeout(toastTimer);
+      document.getElementById("toastAlert").style.display = "none";
+    }
 
-    <script>
-        const ADMIN_PASSWORD = "1234";
+    function updateClassName(val) {
+      className = val.trim() || "班級";
+      localStorage.setItem("seating_class_name", className);
+      document.title = `${className} 智慧排座位系統`;
+      updateBoardHeader();
+    }
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyAbQ1UxwWWOYP64pMGAcQJlikdadOFJmj0",
-            authDomain: "running-app-ce6e2.firebaseapp.com",
-            projectId: "running-app-ce6e2",
-            storageBucket: "running-app-ce6e2.firebasestorage.app",
-            messagingSenderId: "492999401691",
-            appId: "1:492999401691:web:319ad5d1761a02f27cecfe"
-        };
+    function updateBoardHeader() {
+      const titleEl = document.getElementById("boardTitleText");
+      const dateEl = document.getElementById("boardDateText");
+      if (viewingHistoryIdx !== null && history[viewingHistoryIdx]) {
+        const rec = history[viewingHistoryIdx];
+        const recClass = rec.className || className;
+        titleEl.textContent = `${recClass} 歷史座位表`;
+        dateEl.textContent = `日期：${rec.date}`;
+      } else {
+        titleEl.textContent = `${className} 座位表（目前排座）`;
+        dateEl.textContent = `日期：${getTodayRoc()}`;
+      }
+    }
 
-        firebase.initializeApp(firebaseConfig);
-        const db = firebase.firestore();
+    function setStudents(list) {
+      STUDENTS = list;
+      studentMap = {};
+      STUDENTS.forEach(s => { studentMap[s.id] = s; });
+      ROWS = Math.max(5, Math.ceil(STUDENTS.length / COLS));
+    }
 
-        let isAdmin = localStorage.getItem('running_admin_logged_in') === 'true';
-        
-        // 🔒 安全鎖狀態：在雲端資料成功載入前，禁止任何覆蓋寫入
-        let isCloudLoaded = false;
+    function safeGetStorage(key) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) { return null; }
+    }
 
-        const initialStudents = [
-            { id: 1, name: "李心彤", gender: "女", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 2, name: "林靚", gender: "女", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 3, name: "邱苡姮", gender: "女", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 4, name: "洪喬恩", gender: "女", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 5, name: "張家恩", gender: "女", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 6, name: "張鈺暄", gender: "女", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 7, name: "許云柔", gender: "女", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 8, name: "陳品慈", gender: "女", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 9, name: "陳禹霏", gender: "女", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 10, name: "陳臻", gender: "女", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 11, name: "游昕瞳", gender: "女", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 12, name: "黃禹蓁", gender: "女", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 13, name: "楊婕妤", gender: "女", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 14, name: "謝羽妮", gender: "女", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 15, name: "李禹柔", gender: "女", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 16, name: "王翊丞", gender: "男", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 17, name: "朱天佑", gender: "男", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 18, name: "林長存", gender: "男", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 19, name: "林祐興", gender: "男", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 20, name: "林航辰", gender: "男", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 21, name: "洪翊晉", gender: "男", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 22, name: "范容瑞", gender: "男", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 23, name: "徐國舜", gender: "男", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 24, name: "張宗祐", gender: "男", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 25, name: "張泓傅", gender: "男", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 26, name: "陳東昇", gender: "男", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 27, name: "陳彥宇", gender: "男", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 28, name: "廖佐熙", gender: "男", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false },
-            { id: 29, name: "鄭楷霖", gender: "男", todayLaps: 0, todayLateLaps: 0, todayFirstLapTime: null, isLeave: false }
-        ];
+    function pushUndoState() {
+      if (currentGrid.length === 0) return;
+      undoStack.push([...currentGrid]);
+      if (undoStack.length > MAX_UNDO) undoStack.shift();
+      updateToolbarButtons();
+    }
 
-        const getSystemTodayDateStr = function() {
-            const now = new Date();
-            const year = now.getFullYear();
-            const month = String(now.getMonth() + 1).padStart(2, '0');
-            const day = String(now.getDate()).padStart(2, '0');
-            return year + '-' + month + '-' + day;
-        };
+    function updateToolbarButtons() {
+      const isViewing = viewingHistoryIdx !== null;
+      const undoBtn = document.getElementById("undoBtn");
+      undoBtn.disabled = isViewing || undoStack.length === 0;
+      undoBtn.textContent = undoStack.length > 0 ? `↩️ 復原 (${undoStack.length})` : "↩️ 復原";
 
-        let systemTodayStr = getSystemTodayDateStr();
-        let currentWorkingDate = systemTodayStr;
-        let config = JSON.parse(localStorage.getItem('running_config_persistent')) || { timerMin: 5, timerSec: 0, targetLaps: 500, rewardText: "換座位 / 播電影" };
-        let historyLogs = {};
-        let students = JSON.parse(JSON.stringify(initialStudents));
+      document.getElementById("lockModeBtn").disabled = isViewing;
+      document.getElementById("saveBtn").disabled = isViewing;
+    }
 
-        // 建立 1~29 號批量輸入格
-        function buildBulkInputGrid() {
-            const grid = document.getElementById('bulkInputGrid');
-            if (!grid) return;
-            grid.innerHTML = initialStudents.map(function(s) {
-                return '<div class="bulk-item">' +
-                    '<span><b>' + s.id + '</b> ' + s.name + '</span>' +
-                    '<input type="number" id="bulk_lap_' + s.id + '" min="0" placeholder="0">' +
-                '</div>';
-            }).join('');
+    function undoMove() {
+      if (viewingHistoryIdx !== null || undoStack.length === 0) return;
+      currentGrid = undoStack.pop();
+      selectedIdx = null;
+      hideToast();
+      updateToolbarButtons();
+      renderGrid();
+    }
 
-            // 預設補登日期為昨天，避免與今日混在一起
-            const yesterday = new Date();
-            yesterday.setDate(yesterday.getDate() - 1);
-            const yStr = yesterday.getFullYear() + '-' + String(yesterday.getMonth() + 1).padStart(2, '0') + '-' + String(yesterday.getDate()).padStart(2, '0');
-            document.getElementById('bulkImportDate').value = yStr;
+    document.addEventListener("keydown", e => {
+      const tag = document.activeElement ? document.activeElement.tagName : "";
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        undoMove();
+      }
+    });
+
+    async function initApp() {
+      const savedClass = localStorage.getItem("seating_class_name");
+      if (savedClass) {
+        className = savedClass;
+        document.getElementById("classNameInput").value = className;
+      }
+      updateClassName(className);
+
+      const savedRoster = safeGetStorage("seating_roster");
+      setStudents(Array.isArray(savedRoster) && savedRoster.length > 0 ? savedRoster : DEFAULT_STUDENTS);
+
+      const savedHist = safeGetStorage("seating_history");
+      history = Array.isArray(savedHist) && savedHist.length > 0 ? savedHist : DEFAULT_HISTORY.map(h => ({ ...h, grid: [...h.grid] }));
+
+      renderHistory();
+      generateSeats(false);
+
+      if (firebaseConfig.apiKey && firebaseConfig.projectId) {
+        try {
+          const appMod = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js");
+          const fsMod = await import("https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js");
+          const app = appMod.initializeApp(firebaseConfig);
+          db = fsMod.getFirestore(app);
+          fbTools = fsMod;
+
+          const badge = document.getElementById("dbStatus");
+          badge.textContent = "儲存模式：Firebase 雲端同步";
+          badge.classList.add("cloud");
+
+          const q = fsMod.query(fsMod.collection(db, "seating_history"), fsMod.orderBy("createdAt", "asc"));
+          const snap = await fsMod.getDocs(q);
+          if (!snap.empty) {
+            history = snap.docs.map(d => d.data());
+            renderHistory();
+            generateSeats(false);
+          }
+        } catch (e) {
+          console.warn("Firebase 連線略過，維持本機模式：", e);
         }
+      }
+    }
 
-        // 🚀 執行一鍵匯入補登總圈數
-        function submitBulkImport() {
-            if (!isAdmin) return;
-            if (!isCloudLoaded) {
-                alert("⚠️ 雲端尚未連線完成，為保護資料請稍候幾秒再試！");
-                return;
-            }
+    function getNeighbors(idx, totalCells) {
+      const rows = Math.ceil(totalCells / COLS);
+      const r = Math.floor(idx / COLS), c = idx % COLS;
+      const res = [];
+      if (r > 0) res.push((r - 1) * COLS + c);
+      if (r < rows - 1) res.push((r + 1) * COLS + c);
+      if (c > 0) res.push(r * COLS + (c - 1));
+      if (c < COLS - 1) res.push(r * COLS + (c + 1));
+      return res.filter(n => n < totalCells);
+    }
 
-            const targetDate = document.getElementById('bulkImportDate').value;
-            if (!targetDate) {
-                alert("⚠️ 請先選擇補登歸檔日期！");
-                return;
-            }
+    // 建立「前一次（最新 1 筆）」的鄰居與原本座位對照表
+    function buildPastData() {
+      const neighbors = {};
+      const seats = {};
+      STUDENTS.forEach(s => {
+        neighbors[s.id] = new Set();
+        seats[s.id] = {};
+      });
 
-            let hasAnyInput = false;
-            let totalImported = 0;
+      const recent = history.slice(-COMPARE_COUNT);
+      recent.forEach(record => {
+        if (!Array.isArray(record.grid)) return;
+        const len = record.grid.length;
 
-            const bulkRecords = initialStudents.map(function(initS) {
-                const inputEl = document.getElementById('bulk_lap_' + initS.id);
-                const val = parseInt(inputEl ? inputEl.value : '0') || 0;
-                if (val > 0) {
-                    hasAnyInput = true;
-                    totalImported += val;
-                }
-                return {
-                    id: initS.id,
-                    name: initS.name,
-                    gender: initS.gender,
-                    todayLaps: val,
-                    todayLateLaps: 0,
-                    todayFirstLapTime: null, // 補登不計入單日極速時間，避免干擾單日速度榜
-                    isLeave: false
-                };
-            });
+        record.grid.forEach((sid, idx) => {
+          if (!sid || !neighbors[sid]) return;
+          seats[sid][idx] = "上次原位";
 
-            if (!hasAnyInput) {
-                alert("⚠️ 你尚未輸入任何一位學生的圈數喔！");
-                return;
-            }
-
-            if (!confirm("確定要將這批共 " + totalImported + " 圈的補登紀錄寫入日期【" + targetDate + "】嗎？\n（若該日期已有資料將會更新為這次輸入的數字，其他日期不受影響）")) {
-                return;
-            }
-
-            historyLogs[targetDate] = bulkRecords;
-            loadDataForCurrentDate();
-            saveSingleDateToCloud(targetDate, bulkRecords);
-
-            // 清空輸入框
-            initialStudents.forEach(function(s) {
-                const el = document.getElementById('bulk_lap_' + s.id);
-                if (el) el.value = '';
-            });
-
-            renderGrid();
-            renderRankings();
-            toggleSettings();
-            showToast("🎉 成功匯入 " + totalImported + " 圈補登紀錄！");
-        }
-
-        // 🔄 從本機自動備份救援還原
-        function restoreFromLocalBackup() {
-            if (!isAdmin) return;
-            const backupRaw = localStorage.getItem('running_history_backup');
-            if (!backupRaw) {
-                alert("❌ 這台裝置目前沒有找到本機自動備份紀錄。");
-                return;
-            }
-
-            const backupData = JSON.parse(backupRaw);
-            const dateKeys = Object.keys(backupData);
-            if (dateKeys.length === 0) {
-                alert("❌ 本機備份內容為空。");
-                return;
-            }
-
-            if (!confirm("偵測到本機留有 " + dateKeys.length + " 天的歷史備份（" + dateKeys.join(', ') + "）。\n確定要將這些備份合併還原到雲端嗎？")) {
-                return;
-            }
-
-            // 安全合併：把本機備份合併進現有 historyLogs
-            dateKeys.forEach(function(d) {
-                historyLogs[d] = backupData[d];
-            });
-
-            loadDataForCurrentDate();
-            db.collection("running_tracker").doc("main_store").set({
-                config: config,
-                historyLogs: historyLogs,
-                lastUpdated: Date.now()
-            }, { merge: true }).then(function() {
-                renderGrid();
-                renderRankings();
-                showToast("✅ 已成功從本機備份還原並同步至雲端！");
-            });
-        }
-
-        function updateAuthUI() {
-            const authBtn = document.getElementById('authBtn');
-            const inputTabBtn = document.getElementById('inputTabBtn');
-            const settingsBtn = document.getElementById('settingsToggleBtn');
-            const statusBanner = document.getElementById('statusBanner');
-            
-            if (isAdmin) {
-                authBtn.innerText = "🔓 登出";
-                authBtn.classList.add("logout");
-                inputTabBtn.style.display = "block";
-                settingsBtn.style.display = "inline-block";
-                
-                statusBanner.innerText = "✅ 目前為「教師管理模式」（已啟用防覆蓋安全鎖）";
-                statusBanner.className = "status-banner admin";
-            } else {
-                authBtn.innerText = "🔒 教師登入";
-                authBtn.classList.remove("logout");
-                inputTabBtn.style.display = "none";
-                settingsBtn.style.display = "none";
-                document.getElementById('settingsCard').classList.remove('active');
-                
-                statusBanner.innerText = "👀 目前為「唯讀觀看模式」（僅供瀏覽排名與數據）";
-                statusBanner.className = "status-banner view-only";
-
-                if (document.getElementById('input-page').classList.contains('active')) {
-                    switchTab('rank-page');
-                }
-            }
-            renderGrid();
-        }
-
-        function handleAuthClick() {
-            if (isAdmin) {
-                localStorage.removeItem('running_admin_logged_in');
-                isAdmin = false;
-                updateAuthUI();
-                showToast("🔓 已安全登出！返回觀看模式。");
-            } else {
-                const pwd = prompt("請輸入教師管理密碼：");
-                if (pwd === null) return;
-                
-                if (pwd === ADMIN_PASSWORD) {
-                    localStorage.setItem('running_admin_logged_in', 'true');
-                    isAdmin = true;
-                    updateAuthUI();
-                    showToast("✅ 登入成功！已解鎖管理權限。");
-                    switchTab('input-page');
-                } else {
-                    alert("❌ 密碼錯誤！無法解鎖。");
-                }
-            }
-        }
-
-        function updateDateUI() {
-            const isToday = (currentWorkingDate === systemTodayStr);
-            document.getElementById('currentDateDisplay').innerText = "📅 當前紀錄日期：" + currentWorkingDate + (isToday ? " (今天)" : "");
-            document.getElementById('historyModeBadge').style.display = isToday ? 'none' : 'inline-block';
-            document.getElementById('cfgDate').value = currentWorkingDate;
-        }
-
-        function resetToTodayDate() {
-            currentWorkingDate = systemTodayStr;
-            loadDataForCurrentDate();
-            updateDateUI();
-            renderGrid();
-        }
-
-        function handleDateSelectChange(newDate) {
-            if (!newDate) return;
-            currentWorkingDate = newDate;
-            loadDataForCurrentDate();
-            updateDateUI();
-            renderGrid();
-        }
-
-        function loadDataForCurrentDate() {
-            const dayLogs = historyLogs[currentWorkingDate] || [];
-            const lifetimeTotals = {};
-            const lifetimeLateTotals = {};
-            initialStudents.forEach(function(s) { lifetimeTotals[s.id] = 0; lifetimeLateTotals[s.id] = 0; });
-
-            Object.keys(historyLogs).forEach(function(d) {
-                (historyLogs[d] || []).forEach(function(s) {
-                    lifetimeTotals[s.id] = (lifetimeTotals[s.id] || 0) + (s.todayLaps || 0);
-                    lifetimeLateTotals[s.id] = (lifetimeLateTotals[s.id] || 0) + (s.todayLateLaps || 0);
-                });
-            });
-
-            students = initialStudents.map(function(initS) {
-                const existing = dayLogs.find(function(s) { return s.id === initS.id; });
-                return {
-                    id: initS.id,
-                    name: initS.name,
-                    gender: initS.gender,
-                    todayLaps: existing ? (existing.todayLaps || 0) : 0,
-                    todayLateLaps: existing ? (existing.todayLateLaps || 0) : 0,
-                    todayFirstLapTime: existing ? (existing.todayFirstLapTime || null) : null,
-                    isLeave: existing ? (existing.isLeave || false) : false,
-                    totalLaps: lifetimeTotals[initS.id] || 0,
-                    totalLateLaps: lifetimeLateTotals[initS.id] || 0
-                };
-            });
-        }
-
-        // ☁️ 監聽雲端資料庫
-        db.collection("running_tracker").doc("main_store")
-          .onSnapshot(function(doc) {
-              // 解除讀取安全鎖
-              isCloudLoaded = true;
-
-              if (doc.exists) {
-                  const cloudData = doc.data();
-                  
-                  if (cloudData.config) {
-                      config = cloudData.config;
-                      localStorage.setItem('running_config_persistent', JSON.stringify(config));
-                  }
-                  if (cloudData.historyLogs) {
-                      historyLogs = cloudData.historyLogs;
-                      // 自動鏡像備份一份至本機瀏覽器
-                      if (Object.keys(historyLogs).length > 0) {
-                          localStorage.setItem('running_history_backup', JSON.stringify(historyLogs));
-                      }
-                  }
-
-                  loadDataForCurrentDate();
-
-                  document.getElementById('cfgTimerMin').value = config.timerMin;
-                  document.getElementById('cfgTimerSec').value = config.timerSec;
-                  document.getElementById('cfgTarget').value = config.targetLaps;
-                  document.getElementById('cfgReward').value = config.rewardText;
-                  document.getElementById('displayReward').innerText = config.rewardText;
-                  
-                  updateDateUI();
-                  renderGrid();
-                  renderRankings();
-                  if (document.getElementById('backend-page').classList.contains('active')) {
-                      prepareBackendPage();
-                  }
-
-                  document.getElementById('syncStatus').innerText = "🟢 雲端已即時連線同步 (防覆蓋保護已啟動)";
-                  document.getElementById('syncStatus').style.background = "#d1fae5";
-                  document.getElementById('syncStatus').style.color = "#065f46";
-              } else {
-                  document.getElementById('syncStatus').innerText = "🟢 雲端已連線 (全新資料庫)";
-                  document.getElementById('syncStatus').style.background = "#d1fae5";
-                  document.getElementById('syncStatus').style.color = "#065f46";
-              }
-          }, function(error) {
-              console.error("Cloud sync error:", error);
-              isCloudLoaded = false;
-              document.getElementById('syncStatus').innerText = "⚠️ 雲端連線失敗，已鎖定寫入以保護資料！";
-              document.getElementById('syncStatus').style.background = "#fee2e2";
-              document.getElementById('syncStatus').style.color = "#dc2626";
+          getNeighbors(idx, len).forEach(nIdx => {
+            const nSid = record.grid[nIdx];
+            if (nSid) neighbors[sid].add(nSid);
           });
+        });
+      });
+      return { neighbors, seats };
+    }
 
-        let timeLeft = (config.timerMin * 60) + config.timerSec;
-        let timerInterval = null;
-        let isTimeUp = false;
+    function checkSeatStatus(grid, idx, pastData) {
+      const sid = grid[idx];
+      if (!sid || !studentMap[sid]) {
+        return { ok: true, hasRuleViolation: false, sameSeatLabel: "", msg: "", penalty: 0 };
+      }
+      const me = studentMap[sid];
+      const neighbors = getNeighbors(idx, grid.length)
+        .map(n => grid[n])
+        .filter(n => n && studentMap[n]);
 
-        function toggleSettings() {
-            if (!isAdmin) return;
-            document.getElementById('settingsCard').classList.toggle('active');
+      const total = neighbors.length;
+      let repeatCount = 0;
+      let sameGender = false;
+
+      neighbors.forEach(nSid => {
+        if (pastData.neighbors[sid] && pastData.neighbors[sid].has(nSid)) repeatCount++;
+        if (studentMap[nSid].gender === me.gender) sameGender = true;
+      });
+
+      const diffRatio = total > 0 ? (total - repeatCount) / total : 1;
+      const sameSeatLabel = (pastData.seats[sid] && pastData.seats[sid][idx]) ? pastData.seats[sid][idx] : "";
+
+      const msgs = [];
+      let penalty = 0;
+      let hasRuleViolation = false;
+
+      if (sameGender) { msgs.push("同性相鄰"); penalty += 10; hasRuleViolation = true; }
+      if (diffRatio < 0.75) { msgs.push(`重複${repeatCount}/${total}`); penalty += (0.75 - diffRatio) * 10; hasRuleViolation = true; }
+      if (sameSeatLabel) {
+        msgs.push(sameSeatLabel);
+        penalty += 5;
+      }
+
+      return {
+        ok: msgs.length === 0,
+        hasRuleViolation,
+        sameSeatLabel,
+        msg: msgs.join("・"),
+        penalty
+      };
+    }
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function generateSeats(recordUndo = true) {
+      if (viewingHistoryIdx !== null) {
+        viewingHistoryIdx = null;
+        renderHistory();
+      }
+      if (recordUndo && currentGrid.length > 0) {
+        pushUndoState();
+      }
+      hideToast();
+
+      const totalCells = ROWS * COLS;
+      const pastData = buildPastData();
+      const grid = new Array(totalCells).fill(null);
+
+      const placed = new Set();
+      lockedIndices.forEach(idx => {
+        if (idx < totalCells && currentGrid[idx] && studentMap[currentGrid[idx]]) {
+          grid[idx] = currentGrid[idx];
+          placed.add(currentGrid[idx]);
         }
+      });
 
-        function saveSettings() {
-            if (!isAdmin) return;
-            if (!isCloudLoaded) {
-                alert("⚠️ 雲端尚未載入完成，請稍候再儲存設定！");
-                return;
+      const girls = shuffle(STUDENTS.filter(s => s.gender === "F" && !placed.has(s.id)).map(s => s.id));
+      const boys  = shuffle(STUDENTS.filter(s => s.gender === "M" && !placed.has(s.id)).map(s => s.id));
+      const unplacedCount = girls.length + boys.length;
+
+      const freeIndices = [];
+      for (let i = 0; i < totalCells; i++) {
+        if (grid[i] === null) freeIndices.push(i);
+      }
+      const activeIndices = freeIndices.slice(0, unplacedCount);
+
+      const evenSlots = [], oddSlots = [];
+      activeIndices.forEach(i => {
+        const r = Math.floor(i / COLS), c = i % COLS;
+        if ((r + c) % 2 === 0) evenSlots.push(i);
+        else oddSlots.push(i);
+      });
+
+      let girlSlots, boySlots;
+      if ((girls.length >= boys.length) === (evenSlots.length >= oddSlots.length)) {
+        girlSlots = evenSlots; boySlots = oddSlots;
+      } else {
+        girlSlots = oddSlots; boySlots = evenSlots;
+      }
+
+      const placedGirls = girls.slice(0, girlSlots.length);
+      const extraGirls  = girls.slice(girlSlots.length);
+      const placedBoys  = boys.slice(0, boySlots.length);
+      const extraBoys   = boys.slice(boySlots.length);
+
+      placedGirls.forEach((id, i) => { grid[girlSlots[i]] = id; });
+      placedBoys.forEach((id, i) => { grid[boySlots[i]] = id; });
+
+      const leftoverSlots = [
+        ...girlSlots.slice(placedGirls.length),
+        ...boySlots.slice(placedBoys.length)
+      ];
+      [...extraGirls, ...extraBoys].forEach((id, i) => {
+        if (i < leftoverSlots.length) grid[leftoverSlots[i]] = id;
+      });
+
+      const swappableGirls = [], swappableBoys = [];
+      for (let i = 0; i < totalCells; i++) {
+        if (lockedIndices.has(i) || !grid[i]) continue;
+        if (studentMap[grid[i]].gender === "F") swappableGirls.push(i);
+        else swappableBoys.push(i);
+      }
+
+      const calcTotalPenalty = g => {
+        let sum = 0;
+        for (let i = 0; i < g.length; i++) sum += checkSeatStatus(g, i, pastData).penalty;
+        return sum;
+      };
+
+      let bestPenalty = calcTotalPenalty(grid);
+      for (let step = 0; step < 4000 && bestPenalty > 0; step++) {
+        const pool = Math.random() < 0.5 ? swappableGirls : swappableBoys;
+        if (pool.length < 2) continue;
+        const a = pool[Math.floor(Math.random() * pool.length)];
+        const b = pool[Math.floor(Math.random() * pool.length)];
+        if (a === b) continue;
+
+        [grid[a], grid[b]] = [grid[b], grid[a]];
+        const newPenalty = calcTotalPenalty(grid);
+        if (newPenalty <= bestPenalty) {
+          bestPenalty = newPenalty;
+        } else {
+          [grid[a], grid[b]] = [grid[b], grid[a]];
+        }
+      }
+
+      currentGrid = grid;
+      selectedIdx = null;
+      updateToolbarButtons();
+      renderGrid();
+    }
+
+    function viewHistoryRecord(idx) {
+      if (viewingHistoryIdx === idx) {
+        exitHistoryView();
+        return;
+      }
+      viewingHistoryIdx = idx;
+      selectedIdx = null;
+      hideToast();
+      renderHistory();
+      updateToolbarButtons();
+      renderGrid();
+    }
+
+    function exitHistoryView() {
+      viewingHistoryIdx = null;
+      selectedIdx = null;
+      renderHistory();
+      updateToolbarButtons();
+      renderGrid();
+    }
+
+    function renderGrid() {
+      const isViewing = viewingHistoryIdx !== null && history[viewingHistoryIdx];
+      const activeGrid = isViewing ? history[viewingHistoryIdx].grid : currentGrid;
+      const pastData = isViewing ? null : buildPastData();
+
+      updateBoardHeader();
+
+      const container = document.getElementById("seatGrid");
+      container.innerHTML = "";
+
+      const indices = Array.from({ length: activeGrid.length }, (_, i) => i);
+      const displayOrder = teacherView ? [...indices].reverse() : indices;
+
+      let ruleViolationCount = 0;
+      const sameSeatStudents = [];
+
+      displayOrder.forEach(idx => {
+        const div = document.createElement("div");
+        const sid = activeGrid[idx];
+        if (!sid || !studentMap[sid]) {
+          div.className = `seat empty ${isViewing ? "readonly" : ""}`;
+          if (!isViewing && selectedIdx === idx) div.classList.add("selected");
+          div.textContent = "空位";
+          if (!isViewing) div.onclick = () => handleSeatClick(idx);
+        } else {
+          const st = studentMap[sid];
+          div.className = `seat ${st.gender === "M" ? "boy" : "girl"} ${isViewing ? "readonly" : ""}`;
+
+          let warnHtml = "";
+          if (!isViewing) {
+            const status = checkSeatStatus(activeGrid, idx, pastData);
+            if (status.hasRuleViolation) {
+              ruleViolationCount++;
+              div.classList.add("violation");
+            } else if (status.sameSeatLabel) {
+              div.classList.add("same-seat");
             }
-
-            const selectedDate = document.getElementById('cfgDate').value;
-            if (selectedDate && selectedDate !== currentWorkingDate) {
-                handleDateSelectChange(selectedDate);
+            if (status.sameSeatLabel) {
+              sameSeatStudents.push(`${st.id}${st.name}(${status.sameSeatLabel})`);
             }
+            if (selectedIdx === idx) div.classList.add("selected");
+            if (lockedIndices.has(idx)) div.classList.add("locked");
 
-            config.timerMin = parseInt(document.getElementById('cfgTimerMin').value) || 0;
-            config.timerSec = parseInt(document.getElementById('cfgTimerSec').value) || 0;
-            config.targetLaps = parseInt(document.getElementById('cfgTarget').value) || 500;
-            config.rewardText = document.getElementById('cfgReward').value || "特權獎品";
-
-            localStorage.setItem('running_config_persistent', JSON.stringify(config));
-            document.getElementById('displayReward').innerText = config.rewardText;
-
-            resetTimerState();
-
-            // 僅局部更新 config，絕不覆蓋 historyLogs
-            db.collection("running_tracker").doc("main_store").set({
-                config: config,
-                lastUpdated: Date.now()
-            }, { merge: true }).then(function() {
-                toggleSettings();
-                showToast("⚙️ 基本參數已安全儲存！");
-            });
-        }
-
-        function toggleTimer() {
-            if (!isAdmin) return;
-            const btn = document.getElementById('timerBtn');
-            if (timerInterval) {
-                clearInterval(timerInterval);
-                timerInterval = null;
-                btn.innerText = "繼續計時";
-            } else {
-                if(timeLeft <= 0) { resetTimerState(); }
-                btn.innerText = "暫停";
-                timerInterval = setInterval(function() {
-                    timeLeft--;
-                    updateTimerDisplay();
-                    if (timeLeft <= 0) {
-                        clearInterval(timerInterval);
-                        timerInterval = null;
-                        btn.innerText = "重置計時";
-                        triggerTimeUpAlert();
-                    }
-                }, 1000);
+            if (status.msg) {
+              const cls = status.hasRuleViolation ? "seat-warn" : "seat-warn origin";
+              warnHtml = `<div class="${cls}">⚠ ${status.msg}</div>`;
             }
+            div.onclick = () => handleSeatClick(idx);
+          }
+
+          div.innerHTML = `
+            <div class="seat-num">${st.id}</div>
+            <div class="seat-name">${st.name}</div>
+            ${warnHtml}
+          `;
         }
+        container.appendChild(div);
+      });
 
-        function resetTimerState() {
-            timeLeft = (config.timerMin * 60) + config.timerSec;
-            isTimeUp = false;
-            const timerBox = document.getElementById('timerBox');
-            timerBox.classList.remove('time-up');
-            document.getElementById('timerLabel').innerText = "⏱️ 限時關門倒數";
-            updateTimerDisplay();
+      const stats = document.getElementById("statsBar");
+      if (isViewing) {
+        const rec = history[viewingHistoryIdx];
+        stats.className = "stats-bar history-mode";
+        stats.innerHTML = `
+          <span>📅 正在檢視歷史座位紀錄：<b>${rec.date}</b>（僅供檢視，您目前編輯的座位已保留）</span>
+          <button class="btn-warn" onclick="exitHistoryView()">🔙 返回目前排座</button>
+        `;
+      } else {
+        stats.className = "stats-bar";
+        if (ruleViolationCount === 0 && sameSeatStudents.length === 0) {
+          stats.innerHTML = `<span>✅ <b>完美符合所有規則！</b>（共 ${STUDENTS.length} 人，100% 蓮花座、與前一次鄰居皆達 75% 以上不同，且無人坐到上次原位）</span>`;
+        } else {
+          const parts = [];
+          if (ruleViolationCount > 0) parts.push(`鄰居/性別違規 <b>${ruleViolationCount}</b> 格（紅框）`);
+          if (sameSeatStudents.length > 0) parts.push(`坐到上次原位：<b>${sameSeatStudents.join("、")}</b>（橘/紅框）`);
+          stats.innerHTML = `<span>⚠️ 提醒：${parts.join("；")}。可點任兩格微調，或按「復原」。</span>`;
         }
+      }
+    }
 
-        function triggerTimeUpAlert() {
-            isTimeUp = true;
-            const timerBox = document.getElementById('timerBox');
-            timerBox.classList.add('time-up');
-            document.getElementById('timerLabel').innerText = "🚨 時間到！(已關門，繼續登記屬超時圈數)";
-            showToast("🚨 限時結束！進入超時登記模式！");
+    function handleSeatClick(idx) {
+      if (viewingHistoryIdx !== null) return;
+      if (lockMode) {
+        if (!currentGrid[idx]) return;
+        if (lockedIndices.has(idx)) lockedIndices.delete(idx);
+        else lockedIndices.add(idx);
+        renderGrid();
+        return;
+      }
+      if (selectedIdx === null) {
+        if (!currentGrid[idx]) return;
+        selectedIdx = idx;
+      } else if (selectedIdx === idx) {
+        selectedIdx = null;
+      } else {
+        pushUndoState();
+        const a = selectedIdx, b = idx;
+        [currentGrid[a], currentGrid[b]] = [currentGrid[b], currentGrid[a]];
+        selectedIdx = null;
+
+        const pastData = buildPastData();
+        const alerts = [];
+        [a, b].forEach(pos => {
+          const sid = currentGrid[pos];
+          if (sid && pastData.seats[sid] && pastData.seats[sid][pos]) {
+            const st = studentMap[sid];
+            alerts.push(`${st.id} ${st.name}（坐到${pastData.seats[sid][pos]}）`);
+          }
+        });
+        if (alerts.length > 0) {
+          showToast(`🔔 原位提醒：${alerts.join("、")}！若不想讓學生重複坐原位，可按「↩️ 復原」或再調整。`);
+        } else {
+          hideToast();
         }
+      }
+      renderGrid();
+    }
 
-        function updateTimerDisplay() {
-            const m = String(Math.floor(Math.max(0, timeLeft) / 60)).padStart(2, '0');
-            const s = String(Math.max(0, timeLeft) % 60).padStart(2, '0');
-            document.getElementById('timerDisplay').innerText = m + ":" + s;
+    function toggleLockMode() {
+      if (viewingHistoryIdx !== null) return;
+      lockMode = !lockMode;
+      selectedIdx = null;
+      const btn = document.getElementById("lockModeBtn");
+      btn.textContent = lockMode ? "🔒 鎖定座位：開（點學生鎖定）" : "🔒 鎖定座位：關";
+      btn.classList.toggle("active", lockMode);
+      renderGrid();
+    }
+
+    function toggleView() {
+      teacherView = !teacherView;
+      document.getElementById("topPodium").style.display = teacherView ? "block" : "none";
+      document.getElementById("topCols").style.display = teacherView ? "grid" : "none";
+      document.getElementById("bottomPodium").style.display = teacherView ? "none" : "block";
+      document.getElementById("bottomCols").style.display = teacherView ? "none" : "grid";
+      renderGrid();
+    }
+
+    function printBoard() {
+      updateBoardHeader();
+      window.print();
+    }
+
+    async function saveCurrentSeating() {
+      if (viewingHistoryIdx !== null) return;
+      const dateStr = prompt(`請輸入本次「${className}」座位表日期：`, getTodayRoc());
+      if (!dateStr) return;
+
+      const record = { className, date: dateStr, grid: [...currentGrid], createdAt: Date.now() };
+      history.push(record);
+      localStorage.setItem("seating_history", JSON.stringify(history));
+
+      if (db && fbTools) {
+        try {
+          await fbTools.addDoc(fbTools.collection(db, "seating_history"), record);
+          alert(`已將「${className} ${dateStr}」儲存至 Firebase 雲端與本機！`);
+        } catch (e) {
+          alert(`已儲存至本機（Firebase 雲端寫入失敗：${e.message}）`);
         }
+      } else {
+        alert(`已將「${className} ${dateStr}」儲存至本機！下次排座將自動比對這一次的鄰居與原位。`);
+      }
+      renderHistory();
+    }
 
-        function switchTab(pageId) {
-            if (!isAdmin && pageId === 'input-page') return;
+    function deleteHistory(event, idx) {
+      event.stopPropagation();
+      if (!confirm(`確定要刪除「${history[idx].date}」這筆紀錄嗎？`)) return;
+      if (viewingHistoryIdx === idx) viewingHistoryIdx = null;
+      else if (viewingHistoryIdx !== null && viewingHistoryIdx > idx) viewingHistoryIdx--;
+      history.splice(idx, 1);
+      localStorage.setItem("seating_history", JSON.stringify(history));
+      renderHistory();
+      updateToolbarButtons();
+      renderGrid();
+    }
 
-            document.querySelectorAll('.page').forEach(function(p) { p.classList.remove('active'); });
-            document.querySelectorAll('.tab-btn').forEach(function(b) { b.classList.remove('active'); });
-            
-            const targetPage = document.getElementById(pageId);
-            if (targetPage) targetPage.classList.add('active');
+    function renderHistory() {
+      const list = document.getElementById("historyList");
+      list.innerHTML = "";
+      history.forEach((h, i) => {
+        const isActive = i >= history.length - COMPARE_COUNT;
+        const isViewing = viewingHistoryIdx === i;
+        const chip = document.createElement("div");
+        chip.className = `history-chip ${isViewing ? "viewing" : ""}`;
+        chip.title = "點擊檢視當次座位表";
+        chip.onclick = () => viewHistoryRecord(i);
+        chip.innerHTML = `📅 ${h.date} ${isActive ? "<b style='color:#1976d2'>(比對中)</b>" : ""}<span class="chip-del" title="刪除此紀錄" onclick="deleteHistory(event, ${i})">×</span>`;
+        list.appendChild(chip);
+      });
+    }
 
-            const activeBtn = Array.from(document.querySelectorAll('.tab-btn')).find(function(b) {
-                const attr = b.getAttribute('onclick');
-                return attr && attr.indexOf(pageId) !== -1;
-            });
-            if (activeBtn) activeBtn.classList.add('active');
-            
-            if (pageId === 'rank-page') renderRankings();
-            if (pageId === 'backend-page') prepareBackendPage();
+    // ==========================================
+    // 3. 匯入功能（名單 & 歷史座位）
+    // ==========================================
+    function openModal(id) { document.getElementById(id).style.display = "flex"; }
+    function closeModal(id) { document.getElementById(id).style.display = "none"; }
+
+    function parseRosterRows(rows) {
+      const list = [];
+      rows.forEach(cols => {
+        if (!cols || cols.length < 3) return;
+        const rawId = String(cols[0]).trim();
+        const name = String(cols[1]).trim();
+        const rawG = String(cols[2]).trim();
+        if (!name || name === "姓名" || !/^\d+$/.test(rawId)) return;
+        const id = rawId.padStart(2, "0");
+        const gender = (rawG === "男" || rawG.toUpperCase() === "M" || rawG === "1") ? "M" : "F";
+        list.push({ id, name, gender });
+      });
+      return list;
+    }
+
+    function applyNewRoster(list) {
+      if (list.length === 0) return alert("找不到有效的學生資料，請確認格式為「座號、姓名、性別」。");
+      setStudents(list);
+      lockedIndices.clear();
+      undoStack = [];
+      viewingHistoryIdx = null;
+      localStorage.setItem("seating_roster", JSON.stringify(list));
+      closeModal("rosterModal");
+      generateSeats(false);
+      alert(`成功匯入 ${list.length} 位學生名單！`);
+    }
+
+    function handleRosterFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (typeof XLSX === "undefined") {
+        return alert("無法載入 Excel 解析元件（可能是離線環境），請改用下方「從 Excel 複製貼上」方式匯入！");
+      }
+      const reader = new FileReader();
+      reader.onload = evt => {
+        const wb = XLSX.read(evt.target.result, { type: "array" });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+        applyNewRoster(parseRosterRows(rows));
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function importRosterFromText() {
+      const text = document.getElementById("rosterText").value.trim();
+      const rows = text.split(/\r?\n/).map(line => line.split(/[\t,]+|\s+/));
+      applyNewRoster(parseRosterRows(rows));
+    }
+
+    function matchStudentId(cellText) {
+      const clean = String(cellText || "").trim();
+      if (!clean || clean.toLowerCase() === "x" || clean === "空" || clean === "空位") return null;
+      const byName = STUDENTS.find(s => clean.includes(s.name));
+      if (byName) return byName.id;
+      const numMatch = clean.match(/^0?(\d{1,2})/);
+      if (numMatch) {
+        const id = numMatch[1].padStart(2, "0");
+        if (studentMap[id]) return id;
+      }
+      return null;
+    }
+
+    async function handleHistoryFile(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const arrayBuffer = await file.arrayBuffer();
+
+      if (file.name.toLowerCase().endsWith(".docx")) {
+        if (typeof mammoth === "undefined") {
+          return alert("無法載入 Word 解析元件（可能是離線環境），請改用下方「複製表格貼上」方式匯入！");
         }
+        const result = await mammoth.convertToHtml({ arrayBuffer });
+        const doc = new DOMParser().parseFromString(result.value, "text/html");
+        const tables = Array.from(doc.querySelectorAll("table"));
+        const imported = [];
 
-        function formatTime(ts) {
-            if (!ts) return '--:--';
-            const d = new Date(ts);
-            const h = String(d.getHours()).padStart(2, '0');
-            const m = String(d.getMinutes()).padStart(2, '0');
-            const s = String(d.getSeconds()).padStart(2, '0');
-            return h + ":" + m + ":" + s;
-        }
-
-        function renderGrid() {
-            const grid = document.getElementById('studentGrid');
-            grid.innerHTML = '';
-            students.forEach(function(s) {
-                const isLeave = s.isLeave || false;
-                const card = document.createElement('div');
-                card.className = "seat-card " + (s.todayLaps > 0 ? 'has-run ' : '') + (isLeave ? 'on-leave ' : '') + (!isAdmin ? 'disabled' : '');
-                
-                if (isAdmin) {
-                    card.onclick = function() { addLap(s.id); };
-                }
-                
-                const lateText = (s.todayLateLaps || 0) > 0 ? '<span class="late-laps-tag">(超時' + s.todayLateLaps + ')</span>' : '';
-                const btnControls = !isAdmin ? '' : 
-                    '<button class="card-btn sub-btn" onclick="subtractLap(event, ' + s.id + ')">-1</button>' +
-                    '<button class="card-btn leave-btn ' + (isLeave ? 'is-on' : 'is-off') + '" onclick="toggleLeave(event, ' + s.id + ')">' +
-                        (isLeave ? '取消假' : '請假') +
-                    '</button>';
-
-                card.innerHTML = btnControls +
-                    '<div class="seat-num">' + s.id + '號</div>' +
-                    '<div class="seat-name">' + s.name + '</div>' +
-                    '<div class="today-laps">' + (isLeave ? '【當日請假】' : ('當日 ' + (s.todayLaps || 0) + ' 圈 ' + lateText)) + '</div>' +
-                    '<div class="total-laps">累計 ' + (s.totalLaps || 0) + ' 圈</div>';
-                grid.appendChild(card);
-            });
-            updateProgressBar();
-        }
-
-        function subtractLap(event, id) {
-            if (!isAdmin) return;
-            event.stopPropagation();
-            if (!isCloudLoaded) {
-                alert("⚠️ 雲端尚未載入完成，為保護歷史紀錄已暫停操作，請稍候或重新整理！");
-                return;
+        tables.forEach(tbl => {
+          const rows = Array.from(tbl.querySelectorAll("tr")).map(tr =>
+            Array.from(tr.querySelectorAll("td,th")).map(td => td.textContent.trim())
+          );
+          const seatRows = rows.filter(r => r.length === 6 && r.join("") !== "123456");
+          if (seatRows.length >= 5) {
+            const grid = [];
+            for (let r = 0; r < seatRows.length; r++) {
+              for (let c = 0; c < 6; c++) grid.push(matchStudentId(seatRows[r][c]));
             }
-
-            const student = students.find(function(s) { return s.id === id; });
-            if (!student || (student.todayLaps || 0) <= 0) {
-                showToast("⚠️ 圈數已為 0，無法再扣除！");
-                return;
+            let dateStr = "";
+            let el = tbl.previousElementSibling;
+            for (let k = 0; k < 5 && el && !dateStr; k++) {
+              const m = el.textContent.match(/日期[:：]\s*([0-9./-]+)/);
+              if (m) dateStr = m[1];
+              el = el.previousElementSibling;
             }
+            imported.push({ className, date: dateStr || `匯入紀錄_${imported.length + 1}`, grid, createdAt: Date.now() + imported.length });
+          }
+        });
 
-            student.todayLaps -= 1;
-            if (student.todayLaps === 0) {
-                student.todayFirstLapTime = null;
-            }
-
-            if ((student.todayLateLaps || 0) > 0) {
-                student.todayLateLaps -= 1;
-            }
-
-            saveData();
-            showToast("已幫 " + student.id + "號 " + student.name + " 扣除 1 圈！");
+        if (imported.length === 0) return alert("Word 檔中未偵測到 6 欄座位表格，請改用下方貼上方式。");
+        imported.sort((a, b) => a.date.localeCompare(b.date));
+        history.push(...imported);
+        localStorage.setItem("seating_history", JSON.stringify(history));
+        closeModal("historyModal");
+        renderHistory();
+        generateSeats(false);
+        alert(`成功從 Word 匯入 ${imported.length} 筆座位紀錄，已自動取最新 1 筆比對！`);
+      } else {
+        if (typeof XLSX === "undefined") {
+          return alert("無法載入 Excel 解析元件，請改用下方「複製貼上」方式匯入！");
         }
-
-        function toggleLeave(event, id) {
-            if (!isAdmin) return;
-            event.stopPropagation();
-            if (!isCloudLoaded) {
-                alert("⚠️ 雲端尚未載入完成，為保護歷史紀錄已暫停操作，請稍候或重新整理！");
-                return;
-            }
-
-            const student = students.find(function(s) { return s.id === id; });
-            if (student) {
-                student.isLeave = !student.isLeave;
-                saveData();
-                showToast(student.id + "號 " + student.name + " " + (student.isLeave ? '已標記請假' : '已取消請假'));
-            }
+        const wb = XLSX.read(arrayBuffer, { type: "array" });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+        const seatRows = rows.filter(r => r.length >= 6).slice(0, ROWS);
+        if (seatRows.length < 5) return alert("表格不足 5 排，請確認格式。");
+        const grid = [];
+        for (let r = 0; r < seatRows.length; r++) {
+          for (let c = 0; c < 6; c++) grid.push(matchStudentId(seatRows[r][c]));
         }
-
-        function addLap(id) {
-            if (!isAdmin) return;
-            if (!isCloudLoaded) {
-                alert("⚠️ 雲端尚未載入完成，為保護歷史紀錄已暫停記圈，請確認上方顯示綠燈後再操作！");
-                return;
-            }
-
-            const student = students.find(function(s) { return s.id === id; });
-            if (!student) return;
-
-            if (student.isLeave) {
-                if(!confirm("⚠️ " + student.id + "號 " + student.name + " 當日已被標記為「請假」，確定要幫他/她登記圈數嗎？")) return;
-            }
-
-            if (!student.todayFirstLapTime) {
-                student.todayFirstLapTime = Date.now();
-            }
-
-            student.todayLaps = (student.todayLaps || 0) + 1;
-
-            if (isTimeUp || timeLeft <= 0) {
-                student.todayLateLaps = (student.todayLateLaps || 0) + 1;
-                showToast("🚨 " + student.id + "號 " + student.name + " +1 圈 (超時，不計入全班500圈目標)");
-            } else {
-                showToast("⚡ " + student.id + "號 " + student.name + " +1 圈！");
-            }
-
-            saveData();
-        }
-
-        function updateProgressBar() {
-            let validClassLaps = 0;
-            Object.keys(historyLogs).forEach(function(d) {
-                (historyLogs[d] || []).forEach(function(s) {
-                    const valid = (s.todayLaps || 0) - (s.todayLateLaps || 0);
-                    validClassLaps += Math.max(0, valid);
-                });
-            });
-
-            const target = config.targetLaps || 500;
-            const percent = Math.min(100, Math.round((validClassLaps / target) * 100));
-            
-            document.getElementById('progressBar').style.width = percent + "%";
-            document.getElementById('progressPercent').innerText = percent + "%";
-            
-            const remaining = Math.max(0, target - validClassLaps);
-            if (remaining === 0) {
-                document.getElementById('progressText').innerText = "🎉 恭喜！全班已達成 " + target + " 圈有效目標！解鎖：" + config.rewardText;
-            } else {
-                document.getElementById('progressText').innerText = "全班有效累積 " + validClassLaps + " / " + target + " 圈 (還差 " + remaining + " 圈)";
-            }
-        }
-
-        // 🛡️ 安全儲存函式：僅針對「當日日期」做精準點對點寫入，絕不整包覆蓋歷史紀錄
-        function saveData() {
-            if (!isAdmin || !isCloudLoaded) return;
-            
-            const daySnapshot = JSON.parse(JSON.stringify(students));
-            historyLogs[currentWorkingDate] = daySnapshot;
-            loadDataForCurrentDate(); 
-            saveSingleDateToCloud(currentWorkingDate, daySnapshot);
-        }
-
-        function saveSingleDateToCloud(dateKey, dayData) {
-            if (!isAdmin || !isCloudLoaded) return;
-
-            // 同步更新本機備份
-            localStorage.setItem('running_history_backup', JSON.stringify(historyLogs));
-
-            const docRef = db.collection("running_tracker").doc("main_store");
-            const updatePayload = {
-                config: config,
-                lastUpdated: Date.now()
-            };
-            updatePayload["historyLogs." + dateKey] = dayData;
-
-            docRef.update(updatePayload).catch(function(err) {
-                // 若文件為首次建立，改用 set + merge: true 安全建立
-                if (err.code === 'not-found') {
-                    docRef.set({
-                        config: config,
-                        historyLogs: historyLogs,
-                        lastUpdated: Date.now()
-                    }, { merge: true });
-                } else {
-                    console.error("Cloud save failed:", err);
-                }
-            });
-        }
-
-        function showToast(msg) {
-            const toast = document.getElementById('toast');
-            toast.innerText = msg;
-            toast.style.display = 'block';
-            setTimeout(function() { toast.style.display = 'none'; }, 1400);
-        }
-
-        function renderRankings() {
-            let displayDate = currentWorkingDate;
-            let activeStudents = students;
-
-            const hasRunToday = students.some(function(s) { return (s.todayLaps || 0) > 0; });
-
-            if (!hasRunToday) {
-                const sortedDates = Object.keys(historyLogs).filter(function(d) {
-                    const logs = historyLogs[d] || [];
-                    return logs.some(function(s) { return (s.todayLaps || 0) > 0; });
-                }).sort().reverse();
-
-                if (sortedDates.length > 0) {
-                    displayDate = sortedDates[0];
-                    activeStudents = historyLogs[displayDate] || [];
-                }
-            }
-
-            const dateTagText = (displayDate === currentWorkingDate && hasRunToday) 
-                ? "(" + displayDate + " 今日)" 
-                : "(" + displayDate + " 最近紀錄)";
-
-            document.getElementById('maleRankDate').innerText = dateTagText;
-            document.getElementById('femaleRankDate').innerText = dateTagText;
-
-            const maleList = activeStudents.filter(function(s) { return s.gender === '男' && (s.todayLaps || 0) > 0; })
-                                     .sort(function(a,b) { return (a.todayFirstLapTime || Infinity) - (b.todayFirstLapTime || Infinity); })
-                                     .slice(0, 5);
-
-            const femaleList = activeStudents.filter(function(s) { return s.gender === '女' && (s.todayLaps || 0) > 0; })
-                                       .sort(function(a,b) { return (a.todayFirstLapTime || Infinity) - (b.todayFirstLapTime || Infinity); })
-                                       .slice(0, 5);
-
-            document.getElementById('maleRankList').innerHTML = maleList.length === 0 ? '<div style="color:#9ca3af; font-size:13px; text-align:center;">尚無紀錄</div>' : maleList.map(function(s, index) {
-                return '<div class="rank-item">' +
-                    '<span><span class="rank-badge top-' + (index+1) + '">' + (index+1) + '</span> ' + s.id + '號 ' + s.name + ' <span style="font-size:11px; color:#6b7280;">(' + formatTime(s.todayFirstLapTime) + ' 抵達)</span></span>' +
-                    '<span style="font-weight:bold; color:#2563eb;">' + (s.todayLaps||0) + ' 圈</span>' +
-                '</div>';
-            }).join('');
-
-            document.getElementById('femaleRankList').innerHTML = femaleList.length === 0 ? '<div style="color:#9ca3af; font-size:13px; text-align:center;">尚無紀錄</div>' : femaleList.map(function(s, index) {
-                return '<div class="rank-item">' +
-                    '<span><span class="rank-badge top-' + (index+1) + '">' + (index+1) + '</span> ' + s.id + '號 ' + s.name + ' <span style="font-size:11px; color:#6b7280;">(' + formatTime(s.todayFirstLapTime) + ' 抵達)</span></span>' +
-                    '<span style="font-weight:bold; color:#db2777;">' + (s.todayLaps||0) + ' 圈</span>' +
-                '</div>';
-            }).join('');
-
-            const top5Counts = calculateTop5Counts();
-
-            const cumulativeData = initialStudents.map(function(initS) {
-                let validTotal = 0;
-                Object.keys(historyLogs).forEach(function(d) {
-                    const rec = (historyLogs[d] || []).find(function(s) { return s.id === initS.id; });
-                    if (rec) {
-                        const valid = (rec.todayLaps || 0) - (rec.todayLateLaps || 0);
-                        validTotal += Math.max(0, valid);
-                    }
-                });
-                return {
-                    id: initS.id,
-                    name: initS.name,
-                    gender: initS.gender,
-                    validTotalLaps: validTotal,
-                    top5Count: top5Counts[initS.id] || 0
-                };
-            });
-
-            const maleCumList = cumulativeData.filter(function(s) { return s.gender === '男' && s.validTotalLaps > 0; })
-                                              .sort(function(a,b) { return (b.validTotalLaps - a.validTotalLaps) || (a.id - b.id); })
-                                              .slice(0, 5);
-
-            const femaleCumList = cumulativeData.filter(function(s) { return s.gender === '女' && s.validTotalLaps > 0; })
-                                                .sort(function(a,b) { return (b.validTotalLaps - a.validTotalLaps) || (a.id - b.id); })
-                                                .slice(0, 5);
-
-            document.getElementById('maleCumRankList').innerHTML = maleCumList.length === 0 ? '<div style="color:#9ca3af; font-size:13px; text-align:center;">尚無累計紀錄</div>' : maleCumList.map(function(s, index) {
-                return '<div class="rank-item">' +
-                    '<span><span class="rank-badge top-' + (index+1) + '">' + (index+1) + '</span> ' + s.id + '號 ' + s.name + ' <span style="font-size:11px; color:#d97706;">(登榜 ' + s.top5Count + ' 次)</span></span>' +
-                    '<span style="font-weight:bold; color:#2563eb;">累計 ' + s.validTotalLaps + ' 圈</span>' +
-                '</div>';
-            }).join('');
-
-            document.getElementById('femaleCumRankList').innerHTML = femaleCumList.length === 0 ? '<div style="color:#9ca3af; font-size:13px; text-align:center;">尚無累計紀錄</div>' : femaleCumList.map(function(s, index) {
-                return '<div class="rank-item">' +
-                    '<span><span class="rank-badge top-' + (index+1) + '">' + (index+1) + '</span> ' + s.id + '號 ' + s.name + ' <span style="font-size:11px; color:#d97706;">(登榜 ' + s.top5Count + ' 次)</span></span>' +
-                    '<span style="font-weight:bold; color:#db2777;">累計 ' + s.validTotalLaps + ' 圈</span>' +
-                '</div>';
-            }).join('');
-        }
-
-        function calculateTop5Counts() {
-            const counts = {};
-            initialStudents.forEach(function(s) { counts[s.id] = 0; });
-
-            Object.keys(historyLogs).forEach(function(date) {
-                const dayData = historyLogs[date] || [];
-                // 僅計算有實際抵達時間的正式紀錄（排除期初批量補登）
-                const topBoys = dayData.filter(function(s) { return s.gender === '男' && (s.todayLaps || 0) > 0 && s.todayFirstLapTime; })
-                                       .sort(function(a,b) { return a.todayFirstLapTime - b.todayFirstLapTime; })
-                                       .slice(0, 5);
-                topBoys.forEach(function(b) { counts[b.id] = (counts[b.id] || 0) + 1; });
-
-                const topGirls = dayData.filter(function(s) { return s.gender === '女' && (s.todayLaps || 0) > 0 && s.todayFirstLapTime; })
-                                         .sort(function(a,b) { return a.todayFirstLapTime - b.todayFirstLapTime; })
-                                         .slice(0, 5);
-                topGirls.forEach(function(g) { counts[g.id] = (counts[g.id] || 0) + 1; });
-            });
-
-            return counts;
-        }
-
-        function prepareBackendPage() {
-            const select = document.getElementById('historyDateSelect');
-            select.innerHTML = '';
-            
-            let dates = Object.keys(historyLogs);
-            if (!dates.includes(currentWorkingDate)) dates.push(currentWorkingDate);
-            dates.sort().reverse();
-
-            dates.forEach(function(d) {
-                const opt = document.createElement('option');
-                opt.value = d;
-                opt.innerText = d;
-                if(d === currentWorkingDate) opt.selected = true;
-                select.appendChild(opt);
-            });
-
-            renderHistoryRankings();
-        }
-
-        function renderHistoryRankings() {
-            const dateVal = document.getElementById('historyDateSelect').value || currentWorkingDate;
-            const sortVal = document.getElementById('historySortSelect')?.value || 'seat';
-            const targetData = historyLogs[dateVal] || students;
-            const top5Counts = calculateTop5Counts();
-
-            let sortedData = [...targetData];
-
-            if (sortVal === 'seat') {
-                sortedData.sort(function(a,b) { return a.id - b.id; });
-            } else if (sortVal === 'top5') {
-                sortedData.sort(function(a,b) {
-                    const cA = top5Counts[a.id] || 0;
-                    const cB = top5Counts[b.id] || 0;
-                    if (cB !== cA) return cB - cA;
-                    return a.id - b.id;
-                });
-            } else if (sortVal === 'validTotal') {
-                sortedData.sort(function(a,b) {
-                    const studentRefA = students.find(function(st) { return st.id === a.id; }) || a;
-                    const studentRefB = students.find(function(st) { return st.id === b.id; }) || b;
-                    const vA = Math.max(0, (studentRefA.totalLaps || 0) - (studentRefA.totalLateLaps || 0));
-                    const vB = Math.max(0, (studentRefB.totalLaps || 0) - (studentRefB.totalLateLaps || 0));
-                    if (vB !== vA) return vB - vA;
-                    return a.id - b.id;
-                });
-            }
-
-            const tbody = document.getElementById('historyTableBody');
-            tbody.innerHTML = sortedData.map(function(s, idx) {
-                const validTodayLaps = Math.max(0, (s.todayLaps || 0) - (s.todayLateLaps || 0));
-                const studentRef = students.find(function(st) { return st.id === s.id; }) || s;
-                const validTotalLaps = Math.max(0, (studentRef.totalLaps || 0) - (studentRef.totalLateLaps || 0));
-                const topCount = top5Counts[s.id] || 0;
-
-                return '<tr>' +
-                    '<td style="font-weight:bold;">' + (idx + 1) + '</td>' +
-                    '<td>' + s.id + '</td>' +
-                    '<td>' + s.name + '</td>' +
-                    '<td>' + s.gender + '</td>' +
-                    '<td style="font-weight:bold; color:#2563eb;">' + (s.todayLaps || 0) + '</td>' +
-                    '<td style="color:#059669; font-weight:bold;">' + validTodayLaps + '</td>' +
-                    '<td style="color:#dc2626;">' + (s.todayLateLaps || 0) + '</td>' +
-                    '<td><span class="clickable-link" onclick="showTop5Detail(' + s.id + ')">' + topCount + ' 次</span></td>' +
-                    '<td><span class="clickable-link" onclick="showLapsDetail(' + s.id + ')">' + validTotalLaps + ' 圈</span></td>' +
-                    '<td>' + (s.isLeave ? '<span style="color:#ef4444;">請假</span>' : ((s.todayLaps > 0) ? '<span style="color:#059669;">已完成</span>' : '<span style="color:#9ca3af;">未跑</span>')) + '</td>' +
-                '</tr>';
-            }).join('');
-        }
-
-        function showTop5Detail(studentId) {
-            const student = initialStudents.find(function(s) { return s.id === studentId; });
-            if (!student) return;
-
-            let logItems = [];
-            const dates = Object.keys(historyLogs).sort();
-
-            dates.forEach(function(date) {
-                const dayData = historyLogs[date] || [];
-                const topBoys = dayData.filter(function(s) { return s.gender === '男' && (s.todayLaps || 0) > 0 && s.todayFirstLapTime; })
-                                       .sort(function(a,b) { return a.todayFirstLapTime - b.todayFirstLapTime; })
-                                       .slice(0, 5);
-
-                const topGirls = dayData.filter(function(s) { return s.gender === '女' && (s.todayLaps || 0) > 0 && s.todayFirstLapTime; })
-                                         .sort(function(a,b) { return a.todayFirstLapTime - b.todayFirstLapTime; })
-                                         .slice(0, 5);
-
-                const targetList = student.gender === '男' ? topBoys : topGirls;
-                const foundIdx = targetList.findIndex(function(s) { return s.id === studentId; });
-
-                if (foundIdx !== -1) {
-                    logItems.push({
-                        date: date,
-                        rank: foundIdx + 1,
-                        laps: targetList[foundIdx].todayLaps || 0,
-                        time: formatTime(targetList[foundIdx].todayFirstLapTime)
-                    });
-                }
-            });
-
-            document.getElementById('modalTitle').innerText = "🏆 " + student.id + "號 " + student.name + " - Top 5 登榜明細";
-            const modalBody = document.getElementById('modalBody');
-
-            if (logItems.length === 0) {
-                modalBody.innerHTML = '<div style="color:#9ca3af; text-align:center; padding:15px;">尚無登上 Top 5 的紀錄</div>';
-            } else {
-                modalBody.innerHTML = '<div style="font-size:12px; margin-bottom:8px; color:#4b5563;">全學期共登榜 <b style="color:#d97706;">' + logItems.length + '</b> 次：</div>' +
-                    '<table style="width:100%; border-collapse:collapse;">' +
-                        '<thead><tr style="background:#f3f4f6;"><th>日期</th><th>當日名次</th><th>抵達時間</th><th>當日圈數</th></tr></thead>' +
-                        '<tbody>' +
-                            logItems.map(function(item) {
-                                return '<tr>' +
-                                    '<td><b>' + item.date + '</b></td>' +
-                                    '<td style="color:#d97706; font-weight:bold;">第 ' + item.rank + ' 名</td>' +
-                                    '<td style="color:#6b7280; font-size:11px;">' + item.time + '</td>' +
-                                    '<td>' + item.laps + ' 圈</td>' +
-                                '</tr>';
-                            }).join('') +
-                        '</tbody>' +
-                    '</table>';
-            }
-
-            document.getElementById('detailModal').style.display = 'flex';
-        }
-
-        function showLapsDetail(studentId) {
-            const student = initialStudents.find(function(s) { return s.id === studentId; });
-            if (!student) return;
-
-            let logItems = [];
-            const dates = Object.keys(historyLogs).sort();
-
-            dates.forEach(function(date) {
-                const dayData = historyLogs[date] || [];
-                const record = dayData.find(function(s) { return s.id === studentId; });
-                if (record && (record.todayLaps || 0) > 0) {
-                    const valid = Math.max(0, (record.todayLaps || 0) - (record.todayLateLaps || 0));
-                    logItems.push({
-                        date: date,
-                        totalToday: record.todayLaps || 0,
-                        validToday: valid,
-                        lateToday: record.todayLateLaps || 0
-                    });
-                }
-            });
-
-            document.getElementById('modalTitle').innerText = "🏃‍♂️ " + student.id + "號 " + student.name + " - 跑步歷史明細";
-            const modalBody = document.getElementById('modalBody');
-
-            if (logItems.length === 0) {
-                modalBody.innerHTML = '<div style="color:#9ca3af; text-align:center; padding:15px;">尚無跑步歷史紀錄</div>';
-            } else {
-                modalBody.innerHTML = '<table style="width:100%; border-collapse:collapse;">' +
-                        '<thead><tr style="background:#f3f4f6;"><th>日期</th><th>限時圈數</th><th>超時圈</th><th>當日總圈</th></tr></thead>' +
-                        '<tbody>' +
-                            logItems.map(function(item) {
-                                return '<tr>' +
-                                    '<td><b>' + item.date + '</b></td>' +
-                                    '<td style="color:#059669; font-weight:bold;">' + item.validToday + ' 圈</td>' +
-                                    '<td style="color:#dc2626;">' + item.lateToday + ' 圈</td>' +
-                                    '<td>' + item.totalToday + ' 圈</td>' +
-                                '</tr>';
-                            }).join('') +
-                        '</tbody>' +
-                    '</table>';
-            }
-
-            document.getElementById('detailModal').style.display = 'flex';
-        }
-
-        function closeModal() {
-            document.getElementById('detailModal').style.display = 'none';
-        }
-
-        function exportCSV() {
-            const dateVal = document.getElementById('historyDateSelect').value || currentWorkingDate;
-            const sortVal = document.getElementById('historySortSelect')?.value || 'seat';
-            const targetData = historyLogs[dateVal] || students;
-            const top5Counts = calculateTop5Counts();
-
-            let sortedData = [...targetData];
-
-            if (sortVal === 'seat') {
-                sortedData.sort(function(a,b) { return a.id - b.id; });
-            } else if (sortVal === 'top5') {
-                sortedData.sort(function(a,b) {
-                    const cA = top5Counts[a.id] || 0;
-                    const cB = top5Counts[b.id] || 0;
-                    if (cB !== cA) return cB - cA;
-                    return a.id - b.id;
-                });
-            } else if (sortVal === 'validTotal') {
-                sortedData.sort(function(a,b) {
-                    const studentRefA = students.find(function(st) { return st.id === a.id; }) || a;
-                    const studentRefB = students.find(function(st) { return st.id === b.id; }) || b;
-                    const vA = Math.max(0, (studentRefA.totalLaps || 0) - (studentRefA.totalLateLaps || 0));
-                    const vB = Math.max(0, (studentRefB.totalLaps || 0) - (studentRefB.totalLateLaps || 0));
-                    if (vB !== vA) return vB - vA;
-                    return a.id - b.id;
-                });
-            }
-
-            let csvContent = "\uFEFF序號,座號,姓名,性別,當日總圈數,當日限時圈,超時圈數,累計Top5次數,累計限時圈,今日狀態\n";
-            sortedData.forEach(function(s, idx) {
-                const validTodayLaps = Math.max(0, (s.todayLaps || 0) - (s.todayLateLaps || 0));
-                const studentRef = students.find(function(st) { return st.id === s.id; }) || s;
-                const validTotalLaps = Math.max(0, (studentRef.totalLaps || 0) - (studentRef.totalLateLaps || 0));
-                const topCount = top5Counts[s.id] || 0;
-                const status = s.isLeave ? '請假' : (s.todayLaps > 0 ? '已完成' : '未跑');
-
-                csvContent += (idx+1) + "," + s.id + "," + s.name + "," + s.gender + "," + (s.todayLaps||0) + "," + validTodayLaps + "," + (s.todayLateLaps||0) + "," + topCount + "," + validTotalLaps + "," + status + "\n";
-            });
-
-            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-            const link = document.createElement("a");
-            link.href = URL.createObjectURL(blob);
-            link.download = "健促跑步紀錄_" + dateVal + ".csv";
-            link.click();
-        }
-
-        buildBulkInputGrid();
-        updateAuthUI();
-        updateDateUI();
-        updateTimerDisplay();
-
-    </script>
+        const dateStr = prompt("請輸入這份座位表的日期：", getTodayRoc()) || "匯入座位";
+        history.push({ className, date: dateStr, grid, createdAt: Date.now() });
+        localStorage.setItem("seating_history", JSON.stringify(history));
+        closeModal("historyModal");
+        renderHistory();
+        generateSeats(false);
+      }
+    }
+
+    function importHistoryFromText() {
+      const text = document.getElementById("historyText").value.trim();
+      const lines = text.split(/\r?\n/).filter(l => l.trim() && !l.includes("講台"));
+      const seatRows = lines.map(l => l.split(/\t|\|/).map(s => s.trim())).filter(r => r.length >= 6);
+      if (seatRows.length < 5) return alert("請確認貼上的內容包含至少 5 排 × 6 列座位。");
+
+      const grid = [];
+      for (let r = 0; r < seatRows.length; r++) {
+        for (let c = 0; c < 6; c++) grid.push(matchStudentId(seatRows[r][c]));
+      }
+      const dateStr = document.getElementById("historyDateInput").value.trim() || "手動匯入";
+      history.push({ className, date: dateStr, grid, createdAt: Date.now() });
+      localStorage.setItem("seating_history", JSON.stringify(history));
+      closeModal("historyModal");
+      renderHistory();
+      generateSeats(false);
+      alert(`已成功匯入「${dateStr}」座位表！`);
+    }
+
+    initApp();
+  </script>
 </body>
 </html>
